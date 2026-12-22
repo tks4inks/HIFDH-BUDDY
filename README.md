@@ -4,7 +4,7 @@ Daily Quran revision for huffadh, two facing mushaf pages at a time.
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/tks4inks/HIFDH-BUDDY)
 
-This sample covers juz 1 to 5 (pages 1–102) and juz 27 to 30 (pages 521–604): 93 two-page batches, 18 ten-page piles, 9 juz piles, 28,841 flashcards and about 86,000 possible quiz questions.
+It covers the whole Quran, pages 1 to 604: 302 two-page batches, 60 ten-page piles, 30 juz piles, 87,504 flashcards and about 281,000 possible quiz questions. Each two pages also list words to know, Ibn Kathir's sections and the ayahs that have a report on why they were revealed.
 
 ## Quiz
 
@@ -27,7 +27,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 
 - `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
 - `netlify/functions/check.mjs` the optional AI check.
-- `content/` theme stories. Edit these, then rebuild. `stories-2.txt` also holds drafts for batches 52–100, which are not in the sample and still need checking against the page breaks of this mushaf.
+- `content/` theme stories. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once. `piles.txt` holds the hizb and juz summaries.
 - `tools/` the scripts that made `site/data` from the source PDFs. Their input paths point at temporary folders, so set those before running them.
 
 ## Sources
@@ -35,6 +35,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 - Page photos and page breaks: Madinah mushaf, King Fahd Complex (604 pages, newer print).
 - Translation (Abdullah Yusuf Ali) and transliteration: Quran411 side-by-side PDF.
 - Tafsir Ibn Kathir, abridged English edition: section titles in the cards. Full text opens from [spa5k/tafsir_api](https://github.com/spa5k/tafsir_api).
+- Reasons for revelation: al-Wahidi, Asbab al-Nuzul, in English, opened from the same online copy. It holds strong and weak reports together.
 - Arabic text: [quran-text](https://github.com/quran-ws/quran-text), CC BY 4.0. Font: KFGQPC HAFS Uthmanic Script, unmodified. Interface fonts: Alegreya and Alegreya Sans, OFL.
 
 - Uncommon words: al-Muyassar fi Gharib al-Qur'an, from the same tafsir copy. English per word: [@kmaslesa/holy-quran-word-by-word-full-data](https://www.npmjs.com/package/@kmaslesa/holy-quran-word-by-word-full-data).

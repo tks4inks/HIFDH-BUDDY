@@ -2,10 +2,10 @@ import re,html,subprocess,json,collections,difflib
 from concurrent.futures import ThreadPoolExecutor
 def get(r):
     return subprocess.run(['pdftotext','-bbox','-f',str(r[0]),'-l',str(r[1]),'/tmp/src/tr.pdf','-'],capture_output=True,text=True).stdout
-with ThreadPoolExecutor(4) as ex: outs=list(ex.map(get,[(4,130),(131,265),(1100,1240),(1241,1358)]))
+with ThreadPoolExecutor(4) as ex: outs=list(ex.map(get,[(a,min(a+134,1358)) for a in range(4,1359,135)]))
 W=re.compile(r'<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*?)</word>')
 rows={};sur=None;cur=None;ex_=None;log=[]
-for part in (outs[0]+outs[1],outs[2]+outs[3]):
+for part in (''.join(outs),):
   sur=None;cur=None
   for pg in part.split('<page ')[1:]:
     ws=[(float(a),float(b),float(c),html.unescape(t)) for a,b,c,d,t in W.findall(pg)]
@@ -41,7 +41,7 @@ ya=json.load(open('/tmp/dl/_faha1999_al-quran-database/package/src/data/ayah-edi
 dig={f"{x['surah_id']}:{x['number_in_surah']}":y['data'] for x,y in zip(f,ya)}
 import bisect
 d=json.load(open('/tmp/dl/_quran.ws_text/package/data/hafs.json'))
-need=[f"{x['surah_id']}:{x['number_in_surah']}" for x,a in zip(f,d['ayah_starts']) if (lambda p:p<=102 or p>=521)(bisect.bisect_right(d['page_starts'],a))]
+need=[f"{x['surah_id']}:{x['number_in_surah']}" for x,a in zip(f,d['ayah_starts']) if True]
 miss=[k for k in need if k not in R or not R[k][1] or not R[k][0]]
 n=lambda s:re.sub('[^a-z]','',s.lower().replace('´',''))
 bad=[]
@@ -50,7 +50,7 @@ for k in need:
         r=difflib.SequenceMatcher(None,n(R[k][1]),n(dig[k]),autojunk=False).ratio()
         if r<.97: bad.append((round(r,2),k))
 print(len(need),'missing',len(miss),miss[:40]); print('low match',len(bad)); 
-for r,k in sorted(bad)[:14]: print(r,k,'\n  PDF:',R[k][1][:230],'\n  DIG:',dig[k][:230])
+for r,k in sorted(bad)[:40]: print(r,k,'\n  PDF:',R[k][1][:230],'\n  DIG:',dig[k][:230])
 print(sum(n(R[k][1])==n(dig[k]) for k in need if k in R),'identical')
 json.dump(R,open('/tmp/w/pdfrows.json','w'),ensure_ascii=False)
 for k in ('2:5','2:255','78:1','114:6'): print(k,R.get(k))

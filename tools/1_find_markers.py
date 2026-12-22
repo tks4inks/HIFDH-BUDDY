@@ -23,7 +23,7 @@ if __name__=='__main__':
     pg=[bisect.bisect_right(d['page_starts'],a) for a in d['ayah_starts']]
     from collections import Counter
     n2=Counter(pg); n1=Counter(x['page'] for x in f)
-    pages=list(range(1,103))+list(range(521,605))
+    pages=list(range(1,605))
     with ProcessPoolExecutor() as ex: R=dict(ex.map(det,pages))
     json.dump(R,open('/tmp/w/det.json','w'))
     for p in pages:

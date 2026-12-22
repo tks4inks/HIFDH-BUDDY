@@ -26,7 +26,7 @@ best=min(((np.abs((ys-a+pt/2)%pt-pt/2).mean(),a,pt) for a in np.arange(160,185,.
 print('line fit',best); 
 print(collections.Counter(np.round((ys-best[1])/best[2]).astype(int).tolist()))
 print(out[1]['ms'],out[2]['ms'])
-json.dump({p:dict(ms=v['ms'],V=v['V']) for p,v in out.items()},open('reg0.json','w'))
+json.dump({p:dict(ms=v['ms'],V=v['V']) for p,v in out.items()},open('/tmp/w/reg0.json','w'))
 H={}
 for p in out:
     im=cv2.imread('/tmp/src/pages/%03d.jpg'%p); hsv=cv2.cvtColor(im,cv2.COLOR_BGR2HSV)
@@ -49,7 +49,8 @@ for p,v in out.items():
         for h in hdr:
             skip|={h}
             # basmalah line follows unless foot of page
-            if h<14: skip.add(h+1)
+            # (At-Tawbah has none)
+            if h<14 and p!=187: skip.add(h+1)
         # page that opens with basmalah whose header was at the foot of previous page
         if v['V'][0][1]==1 and 0 not in hdr: skip.add(0)
     IM=cv2.imread('/tmp/src/pages/%03d.jpg'%p)
@@ -81,7 +82,7 @@ for p,v in out.items():
         c=G[int(y+6):int(y+h_-6),lo:hi].sum(0).astype(float); c=np.convolve(c,np.ones(3),'same')
         return round(float(e-(lo+int(np.argmin(c+np.abs(np.arange(len(c))-len(c)*.6)*.02))))/7.5,2)
     RG[p]=[dict(k='%d:%d'%k,r=r,w=first(r[0])) for k,r in zip(v['V'],reg)]
-json.dump(RG,open('regions.json','w'))
+json.dump(RG,open('/tmp/w/regions.json','w'))
 def draw(p):
     im=cv2.imread('/tmp/src/pages/%03d.jpg'%p); o=im.copy(); C=[(80,80,255),(80,255,80),(255,120,60),(0,200,255),(255,0,200)]
     for i,v in enumerate(RG[p]):

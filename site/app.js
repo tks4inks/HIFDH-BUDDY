@@ -53,7 +53,7 @@ async function home(){
   main.innerHTML=`<section class="today"><div class="stack"><p class="meta">${p.done?"Today's pages are done. Alhamdulillah.":"Today's two pages"}${sk>1?` · ${sk} days in a row`:''}</p>
   <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(d.story[0][1])}</p>
   <div class="row"><button class="pri" data-deck="${p.b}">Start ${n} flashcards</button><a class="btn" href="#/b/${p.b}">Open the pages</a></div>
-  <div class="row"><button data-done>${p.done?'Undo':'Mark today as revised'}</button><span class="row nw"><label>Move to <select id="jump">${IX.piles.map(j=>`<option value="${j.h[0].b[0]}">Juz ${j.n}</option>`).join('')}</select></label><button data-go>Go</button></span></div></div>${spread(p.b,'a')}</section>
+  <div class="row"><button data-done>${p.done?'Undo':'Mark today as revised'}</button><span class="row nw"><label>Move to page <input type="number" id="jump" min="1" max="604" inputmode="numeric" value="${2*p.b-1}"></label><button data-go>Go</button></span></div></div>${spread(p.b,'a')}</section>
   ${due.length?`<section class="sec"><h2>Due again</h2><p class="meta">Cards you found hard, and older pages coming back round.</p><ul class="tiles" style="margin-top:1rem">${due.map(q=>tile(q[0])).join('')}</ul></section>`:''}
   <section class="sec remind"><div><h2>Daily reminder</h2><p>Adds a repeating event to your phone or computer calendar.</p></div><div class="row"><label>Time <input type="time" id="rt" value="${esc(st.time)}"></label><button data-ics>Add to calendar</button></div></section>
   <section class="sec"><h2>Around these pages</h2><ul class="tiles" style="margin-top:1rem">${pileOf(p.b).b.map(tile).join('')}</ul><p style="margin-top:1rem"><a href="#/piles">See every pile</a></p></section>`;
@@ -61,10 +61,10 @@ async function home(){
 const pileOf=b=>IX.piles.flatMap(j=>j.h).find(h=>h.b.includes(b));
 const range=a=>`pages ${2*a[0]-1}–${2*a.at(-1)}`;
 function piles(){
-  main.innerHTML=`<h1>Piles</h1><p class="lead" style="margin-top:.6rem">Two pages make a batch. Five batches make a ten-page pile. Two of those make the twenty-page juz pile. This sample holds juz 1 to 5 and juz 27 to 30.</p>
-  <div class="jump">${IX.piles.map(j=>`<a href="#/j/${j.n}">Juz ${j.n}</a>`).join('')}</div>`+
-  IX.piles.map(j=>`<section class="juz"><header><h2>Juz ${j.n}: ${esc(j.t)}</h2><p>${esc(j.s)}</p><div class="row"><a class="btn pri" href="#/j/${j.n}">Open the 20-page pile</a></div></header>
-  ${j.h.map(h=>`<div class="hz"><div class="row"><h3>${esc(h.t)}</h3><a href="#/h/${h.n}">Open ${range(h.b)}</a></div><ul class="tiles">${h.b.map(tile).join('')}</ul></div>`).join('')}</section>`).join('');
+  main.innerHTML=`<h1>Piles</h1><p class="lead" style="margin-top:.6rem">Two pages make a batch. Five batches make a ten-page pile. Two of those make the twenty-page juz pile. All 30 are here, pages 1 to 604.</p>
+  <div class="row" style="margin-top:1.2rem"><label>Find a surah <select id="surah"><option value="">Choose</option>${IX.surahs.map(s=>`<option value="${Math.ceil(s.p/2)}">${s.n}. ${esc(s.en)}, page ${s.p}</option>`).join('')}</select></label></div>`+
+  IX.piles.map(j=>`<details class="juz" ${j.h.some(h=>h.b.includes(planNow().b))?'open':''}><summary><h2>Juz ${j.n}: ${esc(j.t)}</h2><span class="note">${range(j.h.flatMap(h=>h.b)).replace('p','P')}</span></summary><div class="stack"><p>${esc(j.s)}</p><div class="row"><a class="btn pri" href="#/j/${j.n}">Open the 20-page pile</a></div></div>
+  ${j.h.map(h=>`<div class="hz"><div class="row"><h3>${esc(h.t)}</h3><a href="#/h/${h.n}">Open ${range(h.b)}</a></div><ul class="tiles">${h.b.map(tile).join('')}</ul></div>`).join('')}</details>`).join('');
 }
 async function pile(kind,n){
   const j=kind=='j'?IX.piles.find(x=>x.n==n):IX.piles.find(x=>x.h.some(h=>h.n==n));if(!j)return piles();
@@ -74,6 +74,25 @@ async function pile(kind,n){
   <div class="row" style="margin-top:1.3rem"><button class="pri" data-deck="${bs.join()}">Start flashcards</button><a class="btn" href="#/q/${kind}/${n}">Take the quiz</a></div>
   ${kind=='j'?`<div class="row" style="margin-top:1rem">${j.h.map(x=>`<a class="btn" href="#/h/${x.n}">${range(x.b).replace('pages','Pages')}</a>`).join('')}</div>`:''}
   <section class="sec"><h2>The thread of the pile</h2>${ds.map(d=>`<section style="margin-top:1.8rem"><h3><a href="#/b/${d.b}">Pages ${pp(d.b)}</a>: ${esc(d.t)}</h3><ul class="story" style="margin-top:.6rem">${d.story.map(s=>`<li><span class="note">${s[0]}</span><p>${esc(s[1])}</p></li>`).join('')}</ul></section>`).join('')}</section>`;
+}
+/* Words, tafsir sections and reasons for revelation, each folded until opened. */
+function deeper(d,wd){
+  const ws=wordList(d,wd),fold=(t,n,h)=>n?`<details class="fold"><summary><h3>${t}</h3><span class="note">${n}</span></summary>${h}</details>`:'';
+  return `<section class="sec"><h2>Go deeper</h2>
+  ${fold('Words to know',ws.length,`<ul class="wl">${ws.map(w=>`<li><p class="ar" dir="rtl" lang="ar">${w.w}</p><div>${w.en?`<p><b>${esc(w.en)}</b></p>`:''}${w.ex?`<p dir="rtl" lang="ar" class="ex">${esc(w.ex)}</p>`:''}<p class="note">${w.k}${w.root?` · root <span dir="rtl" lang="ar">${w.root}</span>, ${w.n==1?'once':`${w.n} times`} in the Quran`:''}</p></div></li>`).join('')}</ul>`)}
+  ${fold("Ibn Kathir's sections",d.ik.length,`<ul class="story">${d.ik.map(([r,h])=>`<li><button data-find="${r}" title="Show on the page">${r}</button><p>${h.map(esc).join('<br>')}</p></li>`).join('')}</ul>`)}
+  ${fold('Reasons for revelation',d.rev?.length||0,`<p class="note">Ayahs for which al-Wahidi (d. 468 AH) gives a report in <i>Asbab al-Nuzul</i>. He gathered strong and weak reports together, so ask a teacher before you quote one.</p><ul class="rv">${(d.rev||[]).map(r=>`<li class="taf"><button data-rev="${r}">Read the report on ${r}</button></li>`).join('')}</ul>`)}</section>`;
+}
+/* Words explained in the gharib book first, then words from rare roots. */
+function wordList(d,wd){
+  const out=[],seen=new Set();
+  for(const v of d.pages.flatMap(p=>p.v)){
+    const x=wd[v.k];if(!x)continue;const w=v.ar.split(' '),at=new Set();
+    const put=(a,z,ex)=>{const t=w.slice(a,z+1).join(' '),id=nm(t);for(let i=a;i<=z;i++)at.add(i);if(seen.has(id))return;seen.add(id);const m=a==z?x.m?.[a]:null;out.push({k:v.k,w:t,ex,en:x.g?.slice(a,z+1).filter((g,i,l)=>g!=l[i-1]).join(' '),root:m?.[0]?[...m[0]].join(' '):'',n:m?.[3]})};
+    for(const [a,z,ex] of x.r||[])put(a,z,ex);
+    for(const i in x.m||{})if(x.m[i][3]&&x.m[i][3]<=10&&!at.has(+i)&&!/\bPN\b/.test(x.m[i][2]))put(+i,+i,'');
+  }
+  return out;
 }
 let mode='read';
 async function study(b){
@@ -85,6 +104,7 @@ async function study(b){
   <div class="spread" id="sp"></div><p class="note" id="hint" style="margin-top:.6rem"></p>
   <section class="sec"><h2>The story of these pages</h2><ul class="story">${d.story.map(s=>`<li><button data-find="${s[0]}" title="Show on the page">${s[0]}</button><p>${esc(s[1])}</p></li>`).join('')}</ul>
   <p class="note" style="margin-top:.6rem">Short retelling written for this app from the ayahs, with Ibn Kathir's sections as the guide. Tap any ayah on the page to read his tafsir in full.</p></section>
+  ${deeper(d,wd)}
   <div class="pn">${pv?`<a class="btn" href="#/b/${pv.b}">Pages ${pp(pv.b)}</a>`:'<span></span>'}${nx?`<a class="btn" href="#/b/${nx.b}">Pages ${pp(nx.b)}</a>`:''}</div></div>`;
   paint(d);
 }
@@ -101,7 +121,7 @@ async function openAyah(k,d){
   ay.innerHTML=`<div class="dh"><h3>${esc(IX.surahs[s-1].en)} ${k}</h3><button class="x" data-close>Close</button></div><div class="ab"><p class="note">Page ${P.p}, ayah ${P.v.indexOf(v)+1} of ${P.v.length} on the page</p>
   <p class="ar" dir="rtl" lang="ar">${v.ar}</p><p><i>${esc(v.tr)}</i></p><p class="lead">${esc(v.en)}</p>
   ${v.tw?`<div class="stack"><h3>Do not mix with</h3>${v.tw.map(t=>`<div><p class="note">${esc(IX.surahs[t.k.split(':')[0]-1].en)} ${t.k}, page ${t.p}</p><p class="ar" dir="rtl" lang="ar">${diff(v.ar,t.ar)}</p></div>`).join('')}</div>`:''}
-  <div class="taf"><button data-taf="${k}">Read Ibn Kathir on this ayah</button></div></div>`;
+  <div class="taf"><button data-taf="${k}">Read Ibn Kathir on this ayah</button></div>${d.rev?.some(r=>expand(r).includes(k))?`<div class="taf"><button data-rev="${k}">Read why it was revealed</button></div>`:''}</div>`;
   ay.showModal();
 }
 const nm=w=>w.replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0888\u08c8-\u08ff]/g,'');
@@ -109,11 +129,11 @@ function diff(a,b){const A=a.split(' ').map(nm),Bw=b.split(' '),B=Bw.map(nm),m=A
   for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)L[i][j]=A[i]==B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
   let i=0,j=0,o=[];while(j<n){if(i<m&&A[i]==B[j]){o.push(Bw[j]);i++;j++}else if(i<m&&L[i+1][j]>L[i][j+1])i++;else{o.push(`<mark>${Bw[j]}</mark>`);j++}}return o.join(' ')}
 async function tafsir(btn){
-  const k=btn.dataset.taf,box=btn.parentElement;btn.disabled=true;btn.textContent='Opening…';
-  try{const j=await get(`https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@v1.2.3/tafsir/en-tafisr-ibn-kathir/${k.replace(':','/')}.json`);
+  const why=btn.dataset.rev,k=(btn.dataset.taf||why).split('-')[0],box=btn.parentElement;btn.disabled=true;btn.textContent='Opening…';
+  try{const j=await get(`https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@v1.2.3/tafsir/${why?'en-asbab-al-nuzul-by-al-wahidi':'en-tafisr-ibn-kathir'}/${k.replace(':','/')}.json`);
     if(!j.text)throw 0;
-    box.innerHTML=`<h3>Tafsir Ibn Kathir (abridged)</h3>`+j.text.split(/\n\n+/).map(p=>{p=p.trim();const ar=/[\u0600-\u06ff]/.test(p)&&!/[a-z]{4}/i.test(p);return ar?`<p dir="rtl" lang="ar">${esc(p)}</p>`:p.length<110&&!/[.,:;"')?!]$/.test(p)?`<h4>${esc(p)}</h4>`:`<p>${esc(p)}</p>`}).join('');
-  }catch{btn.disabled=false;btn.textContent='Try again';if(!$('.err',box))box.insertAdjacentHTML('beforeend','<p class="err note">The tafsir could not be opened. It needs an internet connection, and a few ayahs are only covered under the ayah before them.</p>')}
+    box.innerHTML=`<h3>${why?`Asbab al-Nuzul, al-Wahidi, on ${why}`:'Tafsir Ibn Kathir (abridged)'}</h3>`+j.text.split(/\n\n+/).map(p=>{p=p.trim();const ar=/[\u0600-\u06ff]/.test(p)&&!/[a-z]{4}/i.test(p);return ar?`<p dir="rtl" lang="ar">${esc(p)}</p>`:p.length<110&&!/[.,:;"')?!]$/.test(p)?`<h4>${esc(p)}</h4>`:`<p>${esc(p)}</p>`}).join('');
+  }catch{btn.disabled=false;btn.textContent='Try again';if(!$('.err',box))box.insertAdjacentHTML('beforeend','<p class="err note">This text could not be opened. It needs an internet connection, and in the tafsir a few ayahs are only covered under the ayah before them.</p>')}
 }
 
 /* ---------- flashcards ---------- */
@@ -234,8 +254,8 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <p>That is why the cards ask what opens a page, what closes it, how many ayahs it holds, and what a certain line begins with. The turn from one page to the next gets its own cards, since that join is not visible when you recite.</p>
 <h2>How the early Muslims divided their revision</h2><p>Aws ibn Hudhayfah asked the Companions how they divided the Qur'an. They answered: three surahs, five, seven, nine, eleven, thirteen, then the mufassal. That is a full reading in seven days (Abu Dawud 1393).</p>
 <p>The thirty equal parts came later. Ibn Taymiyyah writes that division by letter count began in Iraq in the time of al-Hajjaj, and he preferred stopping at whole surahs, because equal parts can cut a passage in the middle. So use the juz piles for steady daily work, and read whole surahs when you recite in prayer.</p>
-<h2>Look-alike ayahs</h2><p>Scholars have written guides to similarly worded ayahs since early times, among them al-Kisa'i's <i>Mutashabih al-Qur'an</i> and al-Kirmani's <i>al-Burhan</i>. This app compares every ayah in the sample with the whole Qur'an by wording and shows the closest matches. A computer made that list, so your teacher's list comes first.</p>
-<h2>How pages match the juz</h2><p>Ten- and twenty-page piles start at pages 1, 21, 41 and so on. In your mushaf juz 2 begins on page 22, juz 3 on page 42, and the others are close by. Pages 101 and 102 are included because juz 5 ends on page 101. The last pile runs to page 604.</p>
+<h2>Look-alike ayahs</h2><p>Scholars have written guides to similarly worded ayahs since early times, among them al-Kisa'i's <i>Mutashabih al-Qur'an</i> and al-Kirmani's <i>al-Burhan</i>. This app compares every ayah with the whole Qur'an by wording and shows the closest matches. A computer made that list, so your teacher's list comes first.</p>
+<h2>How pages match the juz</h2><p>Ten- and twenty-page piles start at pages 1, 21, 41 and so on, so that each is a clean count of pages. In your mushaf most juz begin one page later: juz 2 on page 22, juz 3 on page 42. Juz 7 begins on page 121 and juz 11 on page 201. The last pile runs to page 604.</p>
 <h2>When cards return</h2><p>A missed card comes back a few cards later and stays due today. A solid one returns after 1, 3, 7, 14 and then 30 days. Progress is saved in this browser only, so another phone or computer starts fresh.</p>
 <h2>Answering by voice</h2><p>In the quiz, pick “Speak or type”. Recite or answer aloud and your words appear in the box while the app compares them with the answer. Recitation is matched word by word. An English meaning is matched on its key words, so if you said it well in other words, press “I had it right”.</p>
 <p>The browser does the listening. Chrome, Edge, Safari and Samsung Internet usually support it, and most of them send the sound to their own speech service. This app does not record or store it. If your browser cannot listen, use the microphone on your phone's keyboard, or type.</p>
@@ -245,6 +265,7 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <li>Page photos and page numbers: the Madinah mushaf file supplied for this project (King Fahd Complex).</li>
 <li>Translation by Abdullah Yusuf Ali, and the transliteration, from the supplied Quran411 file.</li>
 <li>Tafsir: Ibn Kathir, abridged English edition. Section titles are used in the cards, and the full text opens from an <a href="https://github.com/spa5k/tafsir_api">online copy</a>.</li>
+<li>Reasons for revelation: <i>Asbab al-Nuzul</i> by al-Wahidi, in English, opened from the same online copy.</li>
 <li>Arabic text on the cards: <a href="https://github.com/quran-ws/quran-text">quran-text</a> (CC BY 4.0), in the King Fahd Complex Hafs font.</li>
 <li>Uncommon words: <i>al-Muyassar fi Gharib al-Qur'an</i>, from the same online copy. English under each word: <a href="https://www.npmjs.com/package/@kmaslesa/holy-quran-word-by-word-full-data">word by word data</a>.</li>
 <li>Grammar: the <a href="http://corpus.quran.com">Quranic Arabic Corpus</a> by Kais Dukes (version 0.4), in the <a href="https://github.com/mustafa0x/quran-morphology">corrected Arabic edition</a>.</li>
@@ -268,12 +289,12 @@ document.addEventListener('click',e=>{
   if('retry'in d)route();
   else if(d.deck)openDeck(d.deck.split(',').map(Number)).catch(()=>alertLine('The cards did not load. Check your connection.'));
   else if('done'in d){st.plan.done=st.plan.done?null:today();if(st.plan.done)st.days[today()]=(st.days[today()]||0)+1;save();home()}
-  else if('go'in d){st.plan={b:+$('#jump').value,done:null};save();home()}
+  else if('go'in d){const i=$('#jump');if(!i.value||!i.reportValidity())return;st.plan={b:Math.ceil(i.value/2),done:null};save();home()}
   else if('ics'in d)ics();
   else if(d.mode){mode=d.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode==mode));paint(cur)}
   else if(d.k){if(mode=='read')openAyah(d.k,cur);else document.querySelectorAll(`[data-c="${d.k}"]`).forEach(x=>x.classList.toggle('off'))}
   else if(d.find){const k=expand(d.find);paint(cur,k);const h=$(`[data-k="${k[0]}"]`);h?.scrollIntoView({block:'center',inline:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
-  else if(d.taf)tafsir(t);
+  else if(d.taf||d.rev)tafsir(t);
   else if('close'in d)t.closest('dialog').close();
   else if(d.kind)pick(d.kind);
   else if('flip'in d){D.open=true;draw()}
@@ -300,6 +321,7 @@ function ics(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f],{type:'text/calendar'}));a.download='quran-revision.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);
 }
 document.addEventListener('input',e=>{if(e.target.id=='said')heard(e.target.value)});
+document.addEventListener('change',e=>{if(e.target.id=='surah'&&e.target.value)location.hash=`#/b/${e.target.value}`});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic)mic.stop()});
 addEventListener('hashchange',()=>{hush();Q=null;[dk,ay].forEach(x=>x.open&&x.close());route().then(()=>{scrollTo(0,0);main.focus({preventScroll:true})})});
 get('data/index.json').then(x=>{IX=x;return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});

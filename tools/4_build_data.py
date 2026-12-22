@@ -20,7 +20,7 @@ def word(w):
     return s
 ar=[' '.join(word(w) for w in range(A[i],A[i+1])) for i in range(6236)]
 im=[h['rasm_imlai'][A[i]:A[i+1]] for i in range(6236)]
-SAMPLE=[b for b in range(1,303) if 2*b-1 in RG]
+ALL=range(1,303)
 # look-alikes over the whole Quran
 grams=collections.defaultdict(set)
 for i,w in enumerate(im):
@@ -55,6 +55,17 @@ for s in range(1,115):
             p=p.strip()
             if 12<len(p)<95 and p[0].isalpha() and p[-1] not in '.,:;"\')?!' and not re.search('[\u0600-\u06ff(\\[]',p) and sum(c[0].isupper() for c in p.split())>=len(p.split())*.45 and not BAD.search(p) and p not in hs: hs.append(p)
         ik.setdefault(s,[]).append((a,b,hs))
+# Reasons for revelation: which ayahs al-Wahidi gives a report for (the app opens the text online)
+rev=collections.defaultdict(list)
+for s in range(1,115):
+    p=f'{T}../en-asbab-al-nuzul-by-al-wahidi/{s}.json'
+    if not os.path.exists(p): continue
+    d=json.load(open(p)); last=None
+    for x in (d if isinstance(d,list) else d['ayahs']):
+        t=x['text'].strip(); a=x['ayah']
+        if t and t==last and rev[s][-1][1]==a-1: rev[s][-1][1]=a
+        elif t: rev[s].append([a,a])
+        last=t
 S={}
 for fn in sorted(os.listdir(ROOT+'/content')):
     if not fn.startswith('stories'): continue
@@ -62,9 +73,9 @@ for fn in sorted(os.listdir(ROOT+'/content')):
         l=l.strip()
         if l.startswith('#'): n,t=l[1:].split(' ',1); cur=int(n); S[cur]=dict(t=t,b=[])
         elif l: r,t=l.split(' | ',1); S[cur]['b'].append([r,t])
-SN=[dict(n=s['number'],en=s['name_en'],ar=s['name_ar'],rev=s['revelation'],c=s['ayah_count']) for s in h['surahs']]
-out=[];nt=nh=0
-for b in SAMPLE:
+SN=[dict(n=s['number'],p=page(IX[f"{s['number']}:1"]),en=s['name_en'],ar=s['name_ar'],rev=s['revelation'],c=s['ayah_count']) for s in h['surahs']]
+out=[];nt=nh=nr=0
+for b in ALL:
     pages=[]
     for p in (2*b-1,2*b):
         vs=[]
@@ -81,21 +92,24 @@ for b in SAMPLE:
         for a,z,hs in ik.get(s,[]):
             if hs and a0<=IX[f'{s}:{a}']<=a1 : hd.append([f'{s}:{a}'+(f'-{z}' if z>a else ''),hs[:4]]); nh+=len(hs[:4])
     d=dict(b=b,t=S[b]['t'],story=S[b]['b'],pages=pages,ik=hd)
+    rv=[f'{s}:{max(a,lo)}'+(f'-{min(z,hi)}' if min(z,hi)>max(a,lo) else '') for s in range(1,115) for a,z in rev[s] for lo,hi in [(max(1,a0-IX[f'{s}:1']+1),a1-IX[f'{s}:1']+1)] if a<=hi and z>=lo]
+    if rv: d['rev']=rv; nr+=len(rv)
     if a0: d['prev']=dict(k=keys[a0-1],p=page(a0-1),ar=ar[a0-1])
     if a1<6235: d['next']=dict(k=keys[a1+1],p=page(a1+1),ar=ar[a1+1],en=ya[a1+1]['data'])
     json.dump(d,open(f'{ROOT}/site/data/b/{b}.json','w'),ensure_ascii=False,separators=(',',':'))
     out.append(dict(b=b,t=S[b]['t'],p=[dict(p=x['p'],f=x['v'][0]['k'],l=x['v'][-1]['k'],n=len(x['v'])) for x in pages]))
+# The margin mark for juz 11 is on page 201 of this mushaf (9:93); the text data puts it one ayah later.
+START={11:201}
 P={}
 for l in open(ROOT+'/content/piles.txt'):
     a,t,x=l.strip().split(' | '); P[a]=dict(t=t,s=x)
 piles=[]
-for j in (1,2,3,4,5,27,28,29,30):
+for j in range(1,31):
     lo=(j-1)*10+1; hi=j*10
-    if j==5: hi=51
     if j==30: hi=302
     m=lo+4
     hz=[dict(n=2*j-1,**P[f'H{2*j-1}'],b=list(range(lo,m+1))),dict(n=2*j,**P[f'H{2*j}'],b=list(range(m+1,hi+1)))]
-    piles.append(dict(n=j,**P[f'J{j}'],start=bisect.bisect_right(PS,h['juz_starts'][j-1]),h=hz))
+    piles.append(dict(n=j,**P[f'J{j}'],start=START.get(j) or bisect.bisect_right(PS,h['juz_starts'][j-1]),h=hz))
 json.dump(dict(batches=out,piles=piles,surahs=SN),open(ROOT+'/site/data/index.json','w'),ensure_ascii=False,separators=(',',':'))
-print(len(out),'batches; look-alikes',nt,'headings',nh, [ (p['n'],p['start']) for p in piles])
+print(len(out),'batches; look-alikes',nt,'headings',nh,'reasons',nr, [ (p['n'],p['start']) for p in piles])
 print([x[1] for x in d['ik']][:3])
