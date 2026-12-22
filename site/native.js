@@ -53,7 +53,7 @@
 
   const css=document.createElement('style');
   css.textContent=`#lock{width:min(680px,94vw);max-height:92dvh}#lock .set{display:grid;gap:.8rem}#lock .set+.set{border-top:1px solid var(--line);padding-top:1.1rem}
-  #lock .ask{display:flex;gap:1rem;justify-content:space-between;align-items:center}#lock .ask>div{min-width:0}#lock .ask button{flex:none}#lock .okay{color:var(--ok);font-weight:700}
+  #lock .line{display:flex;gap:1rem;justify-content:space-between;align-items:center}#lock .line>div{min-width:0}#lock .line button{flex:none}#lock .okay{color:var(--ok);font-weight:700}
   #lock .tick{display:flex;gap:.8rem;align-items:center;min-height:44px}#lock input[type=checkbox]{width:1.4rem;height:1.4rem;flex:none;accent-color:var(--blue)}
   #lock .apps{max-height:16rem;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:.2rem .9rem}#lock .state{background:var(--wash);border-radius:8px;padding:.8rem 1rem}`;
   document.head.append(css);
@@ -62,13 +62,13 @@
     const p=draft,need=S.grants.filter(g=>!g.ok),later=waits(),and=S.platform=='android';
     box.innerHTML=`<div class="dh"><h2>Daily alarm and lock</h2><button class="x" data-shut>Close</button></div><div class="ab">
     <div class="state" role="status"><p><b>${esc(line())}</b></p>${later?`<p>${later}</p>`:''}${S.plan.enabled&&need.length?`<p>The lock cannot work until you allow ${need.map(g=>esc(g.name.toLowerCase())).join(', ')} below.</p>`:''}</div>
-    <div class="set"><h3>1. Allow these on your phone</h3>${S.grants.map(g=>`<div class="ask"><div><b>${esc(g.name)}</b><p class="note">${esc(g.why)}</p></div>${g.ok?'<span class="okay">Allowed</span>':`<button data-grant="${g.id}">Allow</button>`}</div>`).join('')}
-    ${and&&need.length?`<p class="note">If Android says a setting is restricted, open <button class="quiet" data-grant="info">App info</button>, tap the three dots and choose Allow restricted settings.</p>`:''}</div>
+    <div class="set"><h3>1. Allow these on your phone</h3>${S.grants.map(g=>`<div class="line"><div><b>${esc(g.name)}</b><p class="note">${esc(g.why)}</p></div>${g.ok?'<span class="okay">Allowed</span>':`<button data-grant="${g.id}">Allow</button>`}</div>`).join('')}
+    ${and&&need.length?`<div class="line"><p class="note">If Android says a setting is restricted, open App info, tap the three dots and choose Allow restricted settings.</p><button data-grant="info">App info</button></div>`:''}</div>
     <div class="set"><h3>2. Choose your time</h3><label>Alarm <input type="time" id="lt" value="${hhmm(p.minute)}"></label><p class="note">Your daily goal is ${mins()} minutes. Only time spent revising counts.</p></div>
     <div class="set"><h3>3. Choose what stays open</h3><p>Calls${and?', messages and the clock':''} always stay open. Add any app you may need in an emergency, such as a health or maps app.</p>
     ${and?`<div class="apps">${apps?apps.map(a=>`<label class="tick"><input type="checkbox" data-app="${esc(a.id)}" ${p.allowed.includes(a.id)?'checked':''}>${esc(a.name)}</label>`).join(''):'<p class="note">Looking for your apps…</p>'}</div>
     <label class="tick"><input type="checkbox" id="ls" ${p.blockSettings?'checked':''}>Also block phone Settings during the lock, so it can't be switched off there</label>`
-    :`<div class="ask"><p>${S.allowedCount?`${S.allowedCount} chosen`:'None chosen yet. Pick Messages, FaceTime and Safha Recall first.'}</p><button data-pick>Choose apps</button></div>`}</div>
+    :`<div class="line"><p>${S.allowedCount?`${S.allowedCount} chosen`:'None chosen yet. Pick Messages, FaceTime and Safha Recall first.'}</p><button data-pick>Choose apps</button></div>`}</div>
     <div class="set"><p>${and?'':'On iPhone you can still switch this lock off in Settings, under Screen Time. Apple does not let an app prevent that. '}Making the lock easier, or turning it off, takes effect the next day. A lock always ends at midnight.</p>
     <div class="row"><button class="pri" data-on>${want().enabled?'Save changes':'Turn on the daily lock'}</button>${want().enabled?'<button data-off>Turn off</button>':''}${S.full&&!S.locked&&!S.plan.enabled?'<button data-leave>Leave full lock mode</button>':''}</div></div></div>`;
   }
