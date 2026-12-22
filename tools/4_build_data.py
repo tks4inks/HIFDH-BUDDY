@@ -73,6 +73,15 @@ for fn in sorted(os.listdir(ROOT+'/content')):
         l=l.strip()
         if l.startswith('#'): n,t=l[1:].split(' ',1); cur=int(n); S[cur]=dict(t=t,b=[])
         elif l: r,t=l.split(' | ',1); S[cur]['b'].append([r,t])
+# The flowing telling: one paragraph for each beat above, with the same ayah ranges.
+PR={}
+for fn in sorted(os.listdir(ROOT+'/content')):
+    if not fn.startswith('prose'): continue
+    for l in open(f'{ROOT}/content/{fn}'):
+        l=l.strip()
+        if l.startswith('#'): cur=int(l[1:]); PR[cur]=[]
+        elif l: PR[cur].append(l.split(' | ',1))
+for b in S: assert [r for r,_ in PR[b]]==[r for r,_ in S[b]['b']], f'prose and story ranges differ in batch {b}'
 SN=[dict(n=s['number'],p=page(IX[f"{s['number']}:1"]),en=s['name_en'],ar=s['name_ar'],rev=s['revelation'],c=s['ayah_count']) for s in h['surahs']]
 out=[];nt=nh=nr=0
 for b in ALL:
@@ -91,7 +100,7 @@ for b in ALL:
     for s in sorted({int(v['k'].split(':')[0]) for p in pages for v in p['v']}):
         for a,z,hs in ik.get(s,[]):
             if hs and a0<=IX[f'{s}:{a}']<=a1 : hd.append([f'{s}:{a}'+(f'-{z}' if z>a else ''),hs[:4]]); nh+=len(hs[:4])
-    d=dict(b=b,t=S[b]['t'],story=S[b]['b'],pages=pages,ik=hd)
+    d=dict(b=b,t=S[b]['t'],story=S[b]['b'],prose=[x for _,x in PR[b]],pages=pages,ik=hd)
     rv=[f'{s}:{max(a,lo)}'+(f'-{min(z,hi)}' if min(z,hi)>max(a,lo) else '') for s in range(1,115) for a,z in rev[s] for lo,hi in [(max(1,a0-IX[f'{s}:1']+1),a1-IX[f'{s}:1']+1)] if a<=hi and z>=lo]
     if rv: d['rev']=rv; nr+=len(rv)
     if a0: d['prev']=dict(k=keys[a0-1],p=page(a0-1),ar=ar[a0-1])
