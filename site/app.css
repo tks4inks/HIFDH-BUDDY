@@ -201,4 +201,8 @@ input[type=email],input[type=password],input:not([type]){font:inherit;padding:.4
 .col button{border:0;background:var(--page);color:var(--deep);font:500 clamp(1.25rem,.9rem + 1.6vw,1.9rem) Head,serif;min-height:clamp(52px,7vw,76px);padding:0;border-radius:7px}.col button:hover:not(:disabled){background:#fff}.col button:disabled{cursor:default}.col .gone{background:#ffffff12}
 .ghead{display:flex;justify-content:space-between;font-size:1.2rem}.clock{font-variant-numeric:tabular-nums}
 .gq{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,240px);gap:1.5rem;margin-top:1rem;align-items:start}.gq .pg{border:1px solid var(--line)}.opt.mine{border:2px solid var(--blue);background:var(--page)}.good-t{color:var(--ok)}.miss-t{color:var(--rose)}
-@media(max-width:640px){.gq{grid-template-columns:1fr}.gq .pg{max-width:230px;justify-self:center;order:2}.top nav a{padding:.5rem .35rem}.sc li{flex-basis:100px}}
+@media(max-width:640px){.gq{grid-template-columns:1fr}.gq .pg{max-width:230px;justify-self:center;order:2}.top nav a{padding:.5rem .35rem}.sc li{flex-basis:140px}}
+/* rounds */
+#game{scroll-margin-top:6rem}.rounds{list-style:none;margin:.8rem 0 0;padding:0;display:grid;gap:1rem}
+.col .won{background:var(--ok);color:#fff;font-size:clamp(1rem,.8rem + 1vw,1.5rem)}.col .won:hover:not(:disabled){background:#125a3d}.col .lost{background:#ffffff26;color:#fff}.col .lost:hover:not(:disabled){background:#ffffff40}
+.times{list-style:none;margin:0;padding:0;max-width:420px}.times li{display:grid;grid-template-columns:minmax(0,1fr) auto 4rem;gap:1rem;padding:.4rem .6rem;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.times b{text-align:right}.times .me{background:var(--page);border-radius:6px}
