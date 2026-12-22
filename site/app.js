@@ -1,0 +1,216 @@
+import {deck,quiz,KINDS} from './cards.js';
+const $=(s,r=document)=>r.querySelector(s),main=$('#main'),dk=$('#deck'),ay=$('#ayah');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let IX,cache={};
+const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
+const load=b=>cache[b]??=get(`data/b/${b}.json`).catch(e=>{delete cache[b];throw e});
+
+/* ---------- progress, kept on this device ---------- */
+const KEY='safha.v1',DAY=864e5,GAP=[0,1,3,7,14,30];
+let st={cards:{},days:{},plan:{b:1,done:null},time:'06:00'};
+try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const today=(o=0)=>{const d=new Date(Date.now()+o*DAY);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const grade=(id,g)=>{const b=st.cards[id]?.[0]||0,n=g==0?0:g==1?Math.max(1,b):Math.min(5,b+1);st.cards[id]=[n,today(GAP[n])];st.days[today()]=(st.days[today()]||0)+1;save()};
+const stat=b=>{let n=0,due=0,s=0;const pre=b+'|',t=today();for(const k in st.cards)if(k.startsWith(pre)){n++;s+=st.cards[k][0];if(st.cards[k][1]<=t)due++}return{n,due,pct:n?Math.min(100,Math.round(s/(5*Math.max(n,40))*100)):0}};
+const streak=()=>{let n=0,o=st.days[today()]?0:-1;while(st.days[today(o-n)])n++;return n};
+
+/* ---------- pieces ---------- */
+const B=b=>IX.batches.find(x=>x.b==b),pp=b=>`${2*b-1}–${2*b}`;
+const box=(r,c,x='')=>`<i class="${c}" style="left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%" ${x}></i>`;
+const img=p=>`<img src="pages/${String(p).padStart(3,'0')}.webp" alt="Mushaf page ${p}" draggable="false">`;
+const pageOf=(d,p)=>d.pages.find(x=>x.p==p);
+/* A page photo with ayahs covered. cue: {p, ask:[rects], show:[keys]} */
+function cuePage(d,c,open){
+  const P=pageOf(d,c.p);if(!P||(c.secret&&!open))return'<div class="pg blank"></div>';
+  const near=(a,b)=>a.some(r=>Math.abs(r[1]-b[1])<.6);
+  let h='';
+  for(const v of P.v)for(const r of v.r){
+    if(c.show?.includes(v.k))continue;
+    if(open&&(c.all||c.keys?.includes(v.k)||(c.line&&near(c.ask,r))))continue;
+    h+=box(r,'cov');
+  }
+  for(const r of c.ask||[])if(!open||!c.line)h+=box(r,open?'hl':'ask');
+  return `<div class="pg">${img(c.p)}${h}</div>`;
+}
+function strip(d,c){
+  const rs=c.ask?.length?c.ask:null;if(!rs)return'';
+  const x0=c.p==1?17:c.p==2?37:Math.min(...pageOf(d,c.p).v.flatMap(v=>v.r.map(r=>r[0])))-1,x1=c.p==1?64:c.p==2?83:Math.max(...pageOf(d,c.p).v.flatMap(v=>v.r.map(r=>r[0]+r[2])))+1;
+  const y0=Math.min(...rs.map(r=>r[1]))-.6,y1=Math.max(...rs.map(r=>r[1]+r[3]))+.6,w=x1-x0,k=1072/750;
+  return `<div class="strip" style="aspect-ratio:${w}/${((y1-y0)*k).toFixed(2)}"><div class="pg" style="--w:${(1e4/w).toFixed(2)}%;--l:${(-x0/w*100).toFixed(2)}%;--t:${(-y0/(y1-y0)*100).toFixed(2)}%">${img(c.p)}${c.line?'':rs.map(r=>box(r,'hl')).join('')}</div></div>`;
+}
+const spread=(b,tag='div')=>`<${tag} class="spread" ${tag=='a'?`href="#/b/${b}" aria-label="Open pages ${pp(b)}"`:''}><div class="pg">${img(2*b-1)}</div><div class="pg">${img(2*b)}</div></${tag}>`;
+const tile=b=>{const x=B(b),s=stat(b);return`<li><a class="tile ${s.n?'has':''}" style="--m:${s.pct}%" href="#/b/${b}"><b>Pages ${pp(b)}</b><span>${esc(x.t)}</span>${s.due?`<span>${s.due} due</span>`:''}</a></li>`};
+
+/* ---------- views ---------- */
+function planNow(){const p=st.plan;if(p.done&&p.done<today()){const i=IX.batches.findIndex(x=>x.b==p.b);p.b=(IX.batches[i+1]||IX.batches[0]).b;p.done=null;save()}if(!B(p.b))p.b=1;return p}
+async function home(){
+  const p=planNow(),x=B(p.b),d=await load(p.b),n=deck(d).length,sk=streak();
+  const due=IX.batches.map(q=>[q.b,stat(q.b).due]).filter(q=>q[1]&&q[0]!=p.b).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  main.innerHTML=`<section class="today"><div class="stack"><p class="meta">${p.done?"Today's pages are done. Alhamdulillah.":"Today's two pages"}${sk>1?` · ${sk} days in a row`:''}</p>
+  <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(d.story[0][1])}</p>
+  <div class="row"><button class="pri" data-deck="${p.b}">Start ${n} flashcards</button><a class="btn" href="#/b/${p.b}">Open the pages</a></div>
+  <div class="row"><button data-done>${p.done?'Undo':'Mark today as revised'}</button><span class="row nw"><label>Move to <select id="jump">${IX.piles.map(j=>`<option value="${j.h[0].b[0]}">Juz ${j.n}</option>`).join('')}</select></label><button data-go>Go</button></span></div></div>${spread(p.b,'a')}</section>
+  ${due.length?`<section class="sec"><h2>Due again</h2><p class="meta">Cards you found hard, and older pages coming back round.</p><ul class="tiles" style="margin-top:1rem">${due.map(q=>tile(q[0])).join('')}</ul></section>`:''}
+  <section class="sec remind"><div><h2>Daily reminder</h2><p>Adds a repeating event to your phone or computer calendar.</p></div><div class="row"><label>Time <input type="time" id="rt" value="${esc(st.time)}"></label><button data-ics>Add to calendar</button></div></section>
+  <section class="sec"><h2>Around these pages</h2><ul class="tiles" style="margin-top:1rem">${pileOf(p.b).b.map(tile).join('')}</ul><p style="margin-top:1rem"><a href="#/piles">See every pile</a></p></section>`;
+}
+const pileOf=b=>IX.piles.flatMap(j=>j.h).find(h=>h.b.includes(b));
+const range=a=>`pages ${2*a[0]-1}–${2*a.at(-1)}`;
+function piles(){
+  main.innerHTML=`<h1>Piles</h1><p class="lead" style="margin-top:.6rem">Two pages make a batch. Five batches make a ten-page pile. Two of those make the twenty-page juz pile. This sample holds juz 1 to 5 and juz 27 to 30.</p>
+  <div class="jump">${IX.piles.map(j=>`<a href="#/j/${j.n}">Juz ${j.n}</a>`).join('')}</div>`+
+  IX.piles.map(j=>`<section class="juz"><header><h2>Juz ${j.n}: ${esc(j.t)}</h2><p>${esc(j.s)}</p><div class="row"><a class="btn pri" href="#/j/${j.n}">Open the 20-page pile</a></div></header>
+  ${j.h.map(h=>`<div class="hz"><div class="row"><h3>${esc(h.t)}</h3><a href="#/h/${h.n}">Open ${range(h.b)}</a></div><ul class="tiles">${h.b.map(tile).join('')}</ul></div>`).join('')}</section>`).join('');
+}
+async function pile(kind,n){
+  const j=kind=='j'?IX.piles.find(x=>x.n==n):IX.piles.find(x=>x.h.some(h=>h.n==n));if(!j)return piles();
+  const h=kind=='h'?j.h.find(x=>x.n==n):null,o=h||j,bs=h?h.b:j.h.flatMap(x=>x.b),ds=await Promise.all(bs.map(load));
+  const startNote=kind=='j'&&j.start!=2*bs[0]-1?` In your mushaf juz ${n} itself begins on page ${j.start}.`:'';
+  main.innerHTML=`<p class="meta">${h?`Hizb pile ${n}, <a href="#/j/${j.n}">inside juz ${j.n}</a>`:`Juz pile ${n}`} · ${range(bs)}</p><h1>${esc(o.t)}</h1><p class="lead" style="margin-top:.8rem">${esc(o.s)}</p>${startNote?`<p class="note" style="margin-top:.5rem">${startNote}</p>`:''}
+  <div class="row" style="margin-top:1.3rem"><button class="pri" data-deck="${bs.join()}">Start flashcards</button><a class="btn" href="#/q/${kind}/${n}">Take the quiz</a></div>
+  ${kind=='j'?`<div class="row" style="margin-top:1rem">${j.h.map(x=>`<a class="btn" href="#/h/${x.n}">${range(x.b).replace('pages','Pages')}</a>`).join('')}</div>`:''}
+  <section class="sec"><h2>The thread of the pile</h2>${ds.map(d=>`<section style="margin-top:1.8rem"><h3><a href="#/b/${d.b}">Pages ${pp(d.b)}</a>: ${esc(d.t)}</h3><ul class="story" style="margin-top:.6rem">${d.story.map(s=>`<li><span class="note">${s[0]}</span><p>${esc(s[1])}</p></li>`).join('')}</ul></section>`).join('')}</section>`;
+}
+let mode='read';
+async function study(b){
+  const d=await load(b),i=IX.batches.findIndex(x=>x.b==b),pv=IX.batches[i-1],nx=IX.batches[i+1],n=deck(d).length,h=pileOf(b);
+  const su=[...new Set(d.pages.flatMap(p=>p.v.map(v=>+v.k.split(':')[0])))].map(s=>IX.surahs[s-1].en).join(', ');
+  main.innerHTML=`<div class="study"><p class="meta">${esc(su)} · <a href="#/h/${h.n}">${esc(h.t)}</a></p><h1>Pages ${2*b-1} and ${2*b}: ${esc(d.t)}</h1>
+  <div class="bar"><div class="seg" role="group" aria-label="Page view">${[['read','Read'],['first','First word'],['cover','Covered']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${mode==m[0]}">${m[1]}</button>`).join('')}</div>
+  <div class="row"><button class="pri" data-deck="${b}">${n} flashcards</button><a class="btn" href="#/q/b/${b}">Quiz</a></div></div>
+  <div class="spread" id="sp"></div><p class="note" id="hint" style="margin-top:.6rem"></p>
+  <section class="sec"><h2>The story of these pages</h2><ul class="story">${d.story.map(s=>`<li><button data-find="${s[0]}" title="Show on the page">${s[0]}</button><p>${esc(s[1])}</p></li>`).join('')}</ul>
+  <p class="note" style="margin-top:.6rem">Short retelling written for this app from the ayahs, with Ibn Kathir's sections as the guide. Tap any ayah on the page to read his tafsir in full.</p></section>
+  <div class="pn">${pv?`<a class="btn" href="#/b/${pv.b}">Pages ${pp(pv.b)}</a>`:'<span></span>'}${nx?`<a class="btn" href="#/b/${nx.b}">Pages ${pp(nx.b)}</a>`:''}</div></div>`;
+  paint(d);
+}
+function paint(d,find){
+  const sp=$('#sp');if(!sp)return;
+  sp.innerHTML=d.pages.map(P=>`<div class="pg active">${img(P.p)}${P.v.map(v=>{
+    const f=find?.includes(v.k);
+    return v.r.map((r,i)=>{let q=r;if(mode=='first'&&i==0){q=[r[0],r[1],Math.max(0,r[2]-v.w),r[3]]}
+      return (f?box(r,'hl'):'')+(mode=='read'||f?'':box(q,'cov',`data-c="${v.k}"`))+`<button class="hit" style="position:absolute;left:${r[0]}%;top:${r[1]}%;width:${r[2]}%;height:${r[3]}%" data-k="${v.k}" ${i?'tabindex="-1" aria-hidden="true"':`aria-label="Ayah ${v.k}"`}></button>`}).join('')}).join('')}</div>`).join('');
+  $('#hint').textContent=mode=='read'?'Tap an ayah for its meaning, look-alikes and tafsir.':'Recite, then tap an ayah to check it. Tap again to cover it.';
+}
+async function openAyah(k,d){
+  const v=d.pages.flatMap(p=>p.v).find(x=>x.k==k),P=d.pages.find(p=>p.v.includes(v)),[s,a]=k.split(':');
+  ay.innerHTML=`<div class="dh"><h3>${esc(IX.surahs[s-1].en)} ${k}</h3><button class="x" data-close>Close</button></div><div class="ab"><p class="note">Page ${P.p}, ayah ${P.v.indexOf(v)+1} of ${P.v.length} on the page</p>
+  <p class="ar" dir="rtl" lang="ar">${v.ar}</p><p><i>${esc(v.tr)}</i></p><p class="lead">${esc(v.en)}</p>
+  ${v.tw?`<div class="stack"><h3>Do not mix with</h3>${v.tw.map(t=>`<div><p class="note">${esc(IX.surahs[t.k.split(':')[0]-1].en)} ${t.k}, page ${t.p}</p><p class="ar" dir="rtl" lang="ar">${diff(v.ar,t.ar)}</p></div>`).join('')}</div>`:''}
+  <div class="taf"><button data-taf="${k}">Read Ibn Kathir on this ayah</button></div></div>`;
+  ay.showModal();
+}
+const nm=w=>w.replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0888\u08c8-\u08ff]/g,'');
+function diff(a,b){const A=a.split(' ').map(nm),Bw=b.split(' '),B=Bw.map(nm),m=A.length,n=B.length,L=Array.from({length:m+1},()=>Array(n+1).fill(0));
+  for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)L[i][j]=A[i]==B[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  let i=0,j=0,o=[];while(j<n){if(i<m&&A[i]==B[j]){o.push(Bw[j]);i++;j++}else if(i<m&&L[i+1][j]>L[i][j+1])i++;else{o.push(`<mark>${Bw[j]}</mark>`);j++}}return o.join(' ')}
+async function tafsir(btn){
+  const k=btn.dataset.taf,box=btn.parentElement;btn.disabled=true;btn.textContent='Opening…';
+  try{const j=await get(`https://cdn.jsdelivr.net/gh/spa5k/tafsir_api@v1.2.3/tafsir/en-tafisr-ibn-kathir/${k.replace(':','/')}.json`);
+    if(!j.text)throw 0;
+    box.innerHTML=`<h3>Tafsir Ibn Kathir (abridged)</h3>`+j.text.split(/\n\n+/).map(p=>{p=p.trim();const ar=/[\u0600-\u06ff]/.test(p)&&!/[a-z]{4}/i.test(p);return ar?`<p dir="rtl" lang="ar">${esc(p)}</p>`:p.length<110&&!/[.,:;"')?!]$/.test(p)?`<h4>${esc(p)}</h4>`:`<p>${esc(p)}</p>`}).join('');
+  }catch{btn.disabled=false;btn.textContent='Try again';if(!$('.err',box))box.insertAdjacentHTML('beforeend','<p class="err note">The tafsir could not be opened. It needs an internet connection, and a few ayahs are only covered under the ayah before them.</p>')}
+}
+
+/* ---------- flashcards ---------- */
+let D;
+async function openDeck(bs){
+  const ds=await Promise.all(bs.map(load)),all=ds.flatMap(d=>deck(d).map(c=>({...c,d}))),t=today();
+  // due first, then unseen, then the rest
+  const rank=c=>{const s=st.cards[c.id];return s?(s[1]<=t?0:2):1};
+  D={all,rank,kind:'all',i:0,open:false,done:0,bs};pick('all');dk.showModal();
+}
+function pick(k){D.kind=k;const l=D.all.filter(c=>k=='all'||c.kind==k);D.list=l.map((c,i)=>[D.rank(c),D.bs.length>1?Math.random():i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);D.i=0;D.open=false;draw()}
+function draw(){
+  const n=D.list.length,c=D.list[D.i],cnt=k=>D.all.filter(x=>x.kind==k).length;
+  const head=`<div class="dh"><div class="kinds" role="group" aria-label="Card type"><button data-kind="all" aria-pressed="${D.kind=='all'}">All ${D.all.length}</button>${Object.entries(KINDS).filter(([k])=>cnt(k)).map(([k,l])=>`<button data-kind="${k}" aria-pressed="${D.kind==k}">${l} ${cnt(k)}</button>`).join('')}</div><button class="x" data-close>Close</button></div>`;
+  const sc=$('.kinds',dk)?.scrollLeft||0;
+  if(!c){dk.innerHTML=head+`<div class="face"><h2>That is the whole deck</h2><p>${D.done} cards answered. The ones you missed come back today, the rest in 1 to 30 days.</p></div><div class="df"><button class="pri" data-close>Finish</button></div>`;return}
+  const o=D.open,a=c.a;
+  dk.innerHTML=head+`<div class="card ${o?'flip':''}">${cuePage(c.d,c.cue,o)}<div class="face"><p class="note">Card ${D.i+1} of ${n} · ${KINDS[c.kind]}</p><h2>${esc(c.q)}</h2>${c.ar?`<p class="ar" dir="rtl" lang="ar">${c.ar}</p>`:''}${c.en?`<p class="lead">${esc(c.en)}</p>`:''}
+  ${o?`<div class="ans">${a.big?`<p class="big">${esc(a.big)}</p>`:''}${strip(c.d,c.cue)}${a.ar?`<p class="ar" dir="rtl" lang="ar">${a.vs?diff(a.vs,a.ar):a.ar}</p>`:''}${a.en?`<p class="lead">${esc(a.en)}</p>`:''}${a.ref?`<p class="note">${esc(a.ref)}</p>`:''}</div>`:''}</div></div>
+  <div class="df">${o?`<button class="miss" data-g="0">Missed</button><button data-g="1">Shaky</button><button class="good" data-g="2">Solid</button>`:`<button class="pri" data-flip>Show answer</button>`}</div>`;
+  $('.kinds',dk).scrollLeft=sc;(o?$('[data-g="2"]',dk):$('[data-flip]',dk)).focus({preventScroll:true});
+}
+function answer(g){const c=D.list[D.i];grade(c.id,g);D.done++;if(g==0&&!c.again)D.list.splice(Math.min(D.i+6,D.list.length),0,{...c,again:1});D.i++;D.open=false;draw()}
+
+/* ---------- quiz ---------- */
+let Q;
+async function startQuiz(kind,n){
+  let bs,name,back=`#/${kind}/${n}`;
+  if(kind=='b'){bs=[+n];name=`Pages ${pp(+n)}`}else{const j=kind=='j'?IX.piles.find(x=>x.n==n):null,h=j?null:IX.piles.flatMap(x=>x.h).find(x=>x.n==n);if(!j&&!h)return piles();bs=j?j.h.flatMap(x=>x.b):h.b;name=j?`Juz ${n}, ${range(bs)}`:`${range(bs).replace('p','P')}`}
+  const ds=await Promise.all(bs.map(load));Q={qs:quiz(ds,kind=='b'?10:kind=='h'?20:30),i:0,ok:0,miss:[],name,back,hash:location.hash};qdraw();
+}
+function qdraw(pickd){
+  const q=Q.qs[Q.i];
+  if(!q){main.innerHTML=`<div class="quiz stack"><p class="meta">${esc(Q.name)}</p><h1>${Q.ok} of ${Q.qs.length} right</h1>${Q.miss.length?`<h2>Look at these again</h2><ul class="list">${Q.miss.map(m=>`<li><b>${esc(m.q)}</b>${m.ar?`<p class="ar" dir="rtl" lang="ar">${m.ar}</p>`:''}<p ${m.rtl?'class="ar" dir="rtl" lang="ar"':''}>${m.rtl?m.o[m.r]:esc(m.o[m.r])}</p><a href="#/b/${m.d.b}">Open pages ${pp(m.d.b)}</a></li>`).join('')}</ul>`:'<p class="lead">Nothing missed.</p>'}<div class="row"><button class="pri" data-again>New questions</button><a class="btn" href="${Q.back}">Back to the pages</a></div></div>`;return}
+  const dn=pickd!=null;
+  main.innerHTML=`<div class="quiz"><p class="meta">${esc(Q.name)} · Question ${Q.i+1} of ${Q.qs.length}</p><progress max="${Q.qs.length}" value="${Q.i+dn}" aria-label="Progress"></progress>
+  <div class="q ${dn?'done':''}"><div><h2>${esc(q.q)}</h2>${q.ar?`<p class="ar" dir="rtl" lang="ar">${q.ar}</p>`:''}${q.en?`<p class="lead" style="margin-top:.6rem">${esc(q.en)}</p>`:''}
+  <div class="opts">${q.o.map((o,i)=>`<button class="opt ${dn?i==q.r?'right':i==pickd?'wrong':'':''}" ${dn?'disabled':''} ${q.rtl?'dir="rtl" lang="ar"':''} data-o="${i}">${q.rtl?o:esc(o)}</button>`).join('')}</div>
+  <div aria-live="polite" class="stack" style="margin-top:1.2rem">${dn?`<p><b>${pickd==q.r?'Correct.':'Not this one.'}</b> ${esc(q.why)}</p>${strip(q.d,q.cue)}<div><button class="pri" data-next>${Q.i+1<Q.qs.length?'Next question':'See result'}</button></div>`:''}</div></div>${cuePage(q.d,dn?q.cue:{p:q.cue.p,...(q.hide?{p:q.cue.p}:{ask:q.cue.ask})},dn)}</div></div>`;
+  if(q.hide&&!dn)$('.q .pg').style.visibility='hidden';
+  if(dn)$('[data-next]').focus({preventScroll:true});
+}
+
+/* ---------- method ---------- */
+function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a time</h1>
+<p class="lead">When your mushaf lies open, you see an odd page on the right and an even page on the left. That is one batch here, so the picture you memorized is the picture you are tested on.</p>
+<h2>The page itself is a memory aid</h2><p>Your mushaf has 15 lines to a page and every page ends at the end of an ayah. The Turkish Encyclopedia of Islam says mushafs written this way were called <i>mushaf al-huffaz</i>, because they helped people who memorize. It also mentions a manuscript by Yaqut al-Musta'simi with the same layout, so the idea is older than print.</p>
+<p>That is why the cards ask what opens a page, what closes it, how many ayahs it holds, and what a certain line begins with. The turn from one page to the next gets its own cards, since that join is not visible when you recite.</p>
+<h2>How the early Muslims divided their revision</h2><p>Aws ibn Hudhayfah asked the Companions how they divided the Qur'an. They answered: three surahs, five, seven, nine, eleven, thirteen, then the mufassal. That is a full reading in seven days (Abu Dawud 1393).</p>
+<p>The thirty equal parts came later. Ibn Taymiyyah writes that division by letter count began in Iraq in the time of al-Hajjaj, and he preferred stopping at whole surahs, because equal parts can cut a passage in the middle. So use the juz piles for steady daily work, and read whole surahs when you recite in prayer.</p>
+<h2>Look-alike ayahs</h2><p>Scholars have written guides to similarly worded ayahs since early times, among them al-Kisa'i's <i>Mutashabih al-Qur'an</i> and al-Kirmani's <i>al-Burhan</i>. This app compares every ayah in the sample with the whole Qur'an by wording and shows the closest matches. A computer made that list, so your teacher's list comes first.</p>
+<h2>How pages match the juz</h2><p>Ten- and twenty-page piles start at pages 1, 21, 41 and so on. In your mushaf juz 2 begins on page 22, juz 3 on page 42, and the others are close by. Pages 101 and 102 are included because juz 5 ends on page 101. The last pile runs to page 604.</p>
+<h2>When cards return</h2><p>A missed card comes back a few cards later and stays due today. A solid one returns after 1, 3, 7, 14 and then 30 days. Progress is saved in this browser only, so another phone or computer starts fresh.</p>
+<h2>Sources</h2><ul>
+<li>Page photos and page numbers: the Madinah mushaf file supplied for this project (King Fahd Complex).</li>
+<li>Translation by Abdullah Yusuf Ali, and the transliteration, from the supplied Quran411 file.</li>
+<li>Tafsir: Ibn Kathir, abridged English edition. Section titles are used in the cards, and the full text opens from an <a href="https://github.com/spa5k/tafsir_api">online copy</a>.</li>
+<li>Arabic text on the cards: <a href="https://github.com/quran-ws/quran-text">quran-text</a> (CC BY 4.0), in the King Fahd Complex Hafs font.</li>
+<li>Reading: <a href="https://islamansiklopedisi.org.tr/mushaf">Mushaf, TDV İslâm Ansiklopedisi</a>; <a href="https://islamqa.info/en/answers/109885/the-division-of-the-quran-into-parts-and-portions">The division of the Qur'an into parts</a>, which cites Abu Dawud 1393 and Majmu' al-Fatawa 13/409–416; <a href="https://dergipark.org.tr/en/pub/amailad/article/1840176">a study of verbal similarities in memorizing</a>.</li></ul>
+<p>The theme stories are short retellings written for this app. They are a memory aid, not a tafsir. Please have a teacher check them before you share the app widely.</p></article>`}
+
+/* ---------- routing and events ---------- */
+let cur;
+async function route(){
+  const [,a,b,c]=location.hash.split('/');cur=null;
+  document.querySelectorAll('.top nav a').forEach(x=>{const h=x.getAttribute('href');x.toggleAttribute('aria-current',h==(a=='method'?'#/method':a?'#/piles':'#/'))});
+  try{
+    if(!a)await home();else if(a=='piles')piles();else if(a=='method')method();else if(a=='q')await startQuiz(b,c);
+    else if(a=='b'&&B(+b)){cur=await load(+b);await study(+b)}else if(a=='j'||a=='h')await pile(a,+b);else piles();
+  }catch(e){console.error(e);main.innerHTML='<div class="stack"><h1>This page did not load</h1><p>Check your connection, then try again.</p><div><button data-retry>Try again</button></div></div>'}
+}
+const expand=r=>{const [s,x]=r.split(':'),[a,b]=x.split('-').map(Number);return Array.from({length:(b||a)-a+1},(_,i)=>`${s}:${a+i}`)};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-c]');if(!t)return;const d=t.dataset;
+  if('retry'in d)route();
+  else if(d.deck)openDeck(d.deck.split(',').map(Number)).catch(()=>alertLine('The cards did not load. Check your connection.'));
+  else if('done'in d){st.plan.done=st.plan.done?null:today();if(st.plan.done)st.days[today()]=(st.days[today()]||0)+1;save();home()}
+  else if('go'in d){st.plan={b:+$('#jump').value,done:null};save();home()}
+  else if('ics'in d)ics();
+  else if(d.mode){mode=d.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode==mode));paint(cur)}
+  else if(d.k){if(mode=='read')openAyah(d.k,cur);else document.querySelectorAll(`[data-c="${d.k}"]`).forEach(x=>x.classList.toggle('off'))}
+  else if(d.find){const k=expand(d.find);paint(cur,k);const h=$(`[data-k="${k[0]}"]`);h?.scrollIntoView({block:'center',inline:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+  else if(d.taf)tafsir(t);
+  else if('close'in d)t.closest('dialog').close();
+  else if(d.kind)pick(d.kind);
+  else if('flip'in d){D.open=true;draw()}
+  else if(d.g)answer(+d.g);
+  else if(d.o!=null){const q=Q.qs[Q.i];if(+d.o==q.r)Q.ok++;else Q.miss.push(q);st.days[today()]=(st.days[today()]||0)+1;save();qdraw(+d.o)}
+  else if('next'in d){Q.i++;qdraw();scrollTo(0,0)}
+  else if('again'in d)route();
+});
+const alertLine=m=>main.insertAdjacentHTML('afterbegin',`<p role="alert">${esc(m)}</p>`);
+dk.addEventListener('keydown',e=>{if(!D||!D.list[D.i])return;if(D.open&&/^[123]$/.test(e.key)){e.preventDefault();answer(e.key-1)}});
+dk.addEventListener('close',()=>{if(D?.done&&!Q)route();D=null});
+for(const x of [dk,ay])x.addEventListener('click',e=>{if(e.target==x)x.close()});
+function ics(){
+  const t=$('#rt').value||'06:00';st.time=t;save();const s=today().replace(/-/g,'')+'T'+t.replace(':','')+'00',url=location.href.split('#')[0];
+  const f=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Safha Recall//EN','BEGIN:VEVENT',`UID:safha-daily-${Date.now()}@safha-recall`,`DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}`,`DTSTART:${s}`,'DURATION:PT20M','RRULE:FREQ=DAILY','SUMMARY:Quran revision: two pages',`DESCRIPTION:Open your two pages: ${url}`,`URL:${url}`,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Quran revision','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f],{type:'text/calendar'}));a.download='quran-revision.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);
+}
+addEventListener('hashchange',()=>{Q=null;[dk,ay].forEach(x=>x.open&&x.close());route().then(()=>{scrollTo(0,0);main.focus({preventScroll:true})})});
+get('data/index.json').then(x=>{IX=x;return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});
+if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
