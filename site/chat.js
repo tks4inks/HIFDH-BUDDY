@@ -1,11 +1,10 @@
 /* The group chat panel. It floats over the pages, so friends can write while they revise. It asks for new messages
-   every 5 seconds while open, every 2 during a game, every 30 while folded, and rests when the app is hidden or nobody has done anything for 15 minutes. */
+   every 5 seconds while open or in the group's room, every 30 while folded, and rests when the app is hidden or nobody has done anything for 15 minutes. */
 import * as P from './practice.js';
 const KEY='safha.chat',$=s=>document.querySelector(s);
 /* The game (game.js) shares this poll: g.on is set while its screen is open. */
-export const g={on:false,ver:'',fast:()=>false,take(){}};
+export const g={on:false,ver:'',take(){}};
 export const act=async b=>{const j=await ask('POST',{game:b});if(j.game)g.take(j.game)};
-export const refresh=()=>{used=Date.now();return poll()};
 export const inRoom=()=>room?.id;
 let S,room=null,tick='',v='',msgs=[],open_=false,seen=0,timer=0,used=0,note='',busy=false;
 export const setup=s=>{S=s};
@@ -40,7 +39,6 @@ async function poll(){
   if(!room)return;
   const quiet=Date.now()-Math.max(used,msgs.at(-1)?.t||0);
   if(quiet>9e5)return say('Paused. Tap here to go on.');
-  if(g.on&&g.fast())return void(timer=setTimeout(poll,2e3));
   timer=setTimeout(poll,open_||g.on?(quiet>18e4?15e3:5e3):3e4);
 }
 const say=t=>{note=t;const n=$('#chat .cn');if(n){n.textContent=t;n.hidden=!t}};
@@ -66,7 +64,7 @@ function draw(){
   :`<button class="bub pri" data-ch="open" aria-label="Open the chat of ${S.esc(room.name)}"></button>`;
   if(draft&&$('#ct'))$('#ct').value=draft;if(open_)seen=msgs.at(-1)?.t||seen;keep();list();say(note);
 }
-async function send(text){
+export async function send(text){
   if(busy||!text.trim())return false;busy=true;
   try{take(await ask('POST',{text}));say('');const l=$('#chat ol');if(l)l.scrollTop=l.scrollHeight;return true}catch(e){say(e instanceof TypeError?'Not sent. You are offline.':e.message);return false}finally{busy=false}
 }
