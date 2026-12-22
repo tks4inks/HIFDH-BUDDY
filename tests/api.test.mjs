@@ -1,11 +1,13 @@
 // Runs the account API against a real, empty Postgres: TEST_DATABASE_URL=postgres://... npm test
 import test,{before,after} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
-import pg from 'pg';import {handle,cleanName} from '../netlify/lib/api.mjs';import {addDays} from '../site/rules.js';
+import pg from 'pg';import {handle,cleanName} from '../netlify/lib/api.mjs';import {handleChat,cleanText} from '../netlify/lib/chat.mjs';import {addDays} from '../site/rules.js';
 const url=process.env.TEST_DATABASE_URL,skip=!url&&'TEST_DATABASE_URL is not set';
 let pool,who=null,gone=[];const today=new Date().toISOString().slice(0,10),DEV='device-aaaa';
 before(async()=>{if(!url)return;pool=new pg.Pool({connectionString:url});await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');await pool.query(await readFile(new URL('../netlify/database/migrations/0001_accounts.sql',import.meta.url),'utf8'))});
 after(()=>pool?.end());
-const ctx=()=>({db:()=>pool,identity:{getUser:async()=>who,deleteUser:async id=>{gone.push(id)}},admins:'Owner@x.test',country:'GB'});
+/* An in-memory stand-in for Netlify Blobs, with the same first-writer-wins rule. */
+const mem=new Map();let etag=0;const chat={get:async k=>{const r=mem.get(k);return r?structuredClone(r):null},put:async(k,v,e)=>{const r=mem.get(k);if(e?r?.etag!=e:r)return false;mem.set(k,{data:structuredClone(v),etag:String(++etag)});return true}};
+const ctx=()=>({db:()=>pool,chat:()=>chat,identity:{getUser:async()=>who,deleteUser:async id=>{gone.push(id)}},admins:'Owner@x.test',country:'GB'});
 async function call(method,path,body,token){const r=await handle(new Request('https://app.test/api/'+path,{method,headers:token?{authorization:'Bearer '+token}:{},body:body&&JSON.stringify(body)}),ctx());return{status:r.status,...await r.json()}}
 let n=0;async function person(name,country,pub=true,email){who={id:`00000000-0000-4000-8000-${String(++n).padStart(12,'0')}`,email:email||`${name}@x.test`};const s=await call('POST','session');who=null;if(name)await call('PATCH','me',{name,country,public:pub},s.token);return s.token}
 const day=(d,seconds,o={})=>({day:d,goal:20,seconds,cards:0,correct:0,...o}),push=(t,days,o={})=>call('POST','sync',{device:DEV,days,...o},t);
@@ -57,3 +59,17 @@ test('leaving: sign out ends one device, deleting removes everything',{skip},asy
   const t=await person('Gone','GB');await push(t,[day(today,1200)]);await call('POST','groups',{name:'Mine'},t);assert.equal((await call('DELETE','me',null,t)).ok,true);assert.equal(gone.length,1);assert.equal((await call('GET','me',null,t)).status,401);
   const {rows:[r]}=await pool.query("SELECT (SELECT count(*) FROM groups WHERE name='Mine')::int g,(SELECT count(*) FROM days d LEFT JOIN users u ON u.id=d.user_id WHERE u.id IS NULL)::int d");assert.deepEqual(r,{g:0,d:0});
 });
+
+test('group chat: members only, removal ends access, own messages only',{skip},async()=>{
+  const say=async(method,t,body,q='')=>{const r=await handleChat(new Request('https://app.test/api/chat'+q,{method,headers:t?{authorization:'Ticket '+t}:{},body:body&&JSON.stringify(body)}),chat);return{status:r.status,...await r.json()}};
+  const a=await person('Hafsa','GB'),b=await person('Idris','GB'),x=await person('Stranger','GB'),g=await call('POST','groups',{name:'Chatters'},a);await call('POST','groups/join',{code:g.groups[0].code},b);
+  const door=async t=>(await call('POST',`groups/${g.id}/chat`,{},t));assert.equal((await door(x)).status,404);const ta=(await door(a)).ticket,tb=(await door(b)).ticket;
+  assert.equal((await say('GET')).status,401);assert.equal((await say('GET',ta.slice(0,-2)+'xx')).status,401);const [p,s]=ta.split('.'),forged=Buffer.from(JSON.stringify({...JSON.parse(Buffer.from(p,'base64url')),g:'other'})).toString('base64url');assert.equal((await say('GET',forged+'.'+s)).status,401);
+  await Promise.all([say('POST',ta,{text:'  Salam <b>\u202e '}),say('POST',tb,{text:'wa alaykum'}),say('POST',ta,{text:'page 3'})]);const r=await say('GET',ta);assert.equal(r.m.length,3);assert.ok(r.m.some(m=>m.x=='Salam <b>'&&m.me));assert.ok(!JSON.stringify(r).includes('00000000-0000'));
+  assert.equal((await say('GET',ta,null,'?v='+r.v)).m,undefined);assert.equal((await say('POST',ta,{text:' '})).status,400);
+  const hers=r.m.find(m=>m.me).id,his=r.m.find(m=>!m.me).id;assert.equal((await say('DELETE',tb,{id:hers})).status,403);assert.equal((await say('DELETE',ta,{id:his})).m.length,2);
+  const uid=(await call('GET',`board?scope=group&group=${g.id}`,null,a)).rows.find(y=>y.name=='Idris').id;await call('POST',`groups/${g.id}/remove`,{id:uid},a);assert.equal((await say('GET',tb)).status,401);assert.equal((await door(b)).status,404);
+  assert.equal((await say('GET',ta)).status,401);const t2=(await door(a)).ticket;assert.equal((await say('GET',t2)).m.length,2);
+  let last;for(let i=0;i<11;i++)last=await say('POST',t2,{text:'x'+i});assert.equal(last.status,429);await call('DELETE',`groups/${g.id}`,null,a);assert.equal((await say('GET',t2)).status,401);
+});
+test('chat text is trimmed to 500 characters',()=>assert.equal([...cleanText('ا'.repeat(900))].length,500));

@@ -2,8 +2,6 @@
 
 Daily Quran revision for huffadh, two facing mushaf pages at a time.
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/tks4inks/HIFDH-BUDDY)
-
 It covers the whole Quran, pages 1 to 604: 302 two-page batches, 60 ten-page piles, 30 juz piles, 87,504 flashcards and about 281,000 possible quiz questions. Each two pages also list words to know, Ibn Kathir's sections and the ayahs that have a report on why they were revealed.
 
 ## Accounts, leaderboards and streaks
@@ -14,7 +12,7 @@ People can practise without an account. With one (Google or any email address) t
 
 This needs a deploy from this repository on one of Netlify's credit-based plans (every new Netlify account has one). The zip has no accounts.
 
-1. Deploy. Netlify creates the database and its tables by itself from `netlify/database/migrations`.
+1. In Netlify, add a new project from this GitHub repository, or link an existing project to it under **Project configuration > Developer settings > Continuous deployment > Repository > Manage repository**. Do not use a "Deploy to Netlify" button: it makes a copy of the repository, and the site then never gets updates from this one. Netlify creates the database and its tables by itself from `netlify/database/migrations`.
 2. Open `https://app.netlify.com/projects/YOUR-PROJECT-NAME/identity` and select **Enable Identity**. In the menus it is **Identity**, which some accounts show under **Project configuration**.
 3. Under **Identity > Registration > External providers**, select **Add provider**, then Google. The default setting works at once, but Google then names "Netlify Identity" on its sign-in screen. To show your own name, enter your own Google client ID and secret there.
 4. Leave registration on **Open**, and leave email confirmation on. Without confirmation anyone could register with your address and get the email list.
@@ -23,6 +21,14 @@ This needs a deploy from this repository on one of Netlify's credit-based plans 
 Sign in with that address and the **You** page shows **Download the email list** (CSV, with who agreed to receive email) and lets you remove names from the public leaderboards. All accounts are also listed in Netlify under **Identity > Users**.
 
 Set `DATABASE_URL` to use another Postgres instead of Netlify Database. Apply the migration there yourself.
+
+### Group room
+
+Every private group has a room under **Groups**: a live game, the chat and the group's leaderboard on one screen.
+
+The game is a board of five topics, with 15 or 25 tiles. A member picks the pages (today's two, ten or a juz) and the topics, and the app makes the questions from its cards and quizzes. One person picks a tile and everyone answers it at the same time. A right answer earns the tile's points and the fastest right one 50 more, and that person picks next. Recall tiles are spoken from memory and judged by each person, with no prize for speed. Someone who leaves does not hold the others up. Game points decide the round only; time and right answers count towards the daily goal and the leaderboards as usual. The rules are in `netlify/lib/game.mjs`, the screen in `site/game.js`.
+
+The chat is open to members only. It stays on screen while people revise, does not count as practice time, and keeps the last 200 messages for up to 30 days. People can delete their own messages, and the person who made the group can delete any. Chat and game are stored in Netlify Blobs (`netlify/lib/chat.mjs`), not in the database, because a database that stays awake uses credits. New messages show within about 5 seconds while the chat is open, and moves in a game within about 2. There are no push notifications.
 
 ### Rules
 

@@ -30,7 +30,7 @@ const pend={s:0,c:0,r:0};let limit=0,last=0,at=0,wrote=0;
 /* Which screen is open: 0 = not practising, otherwise the seconds that may pass without a touch. */
 export const screen=s=>{limit=s};
 export const touch=()=>{last=Date.now()};
-for(const e of ['pointerdown','keydown','wheel','scroll','input','touchmove'])addEventListener(e,x=>{if(x.isTrusted)touch()},{capture:true,passive:true});
+for(const e of ['pointerdown','keydown','wheel','scroll','input','touchmove'])addEventListener(e,x=>{if(x.isTrusted&&!x.target.closest?.('#chat'))touch()},{capture:true,passive:true});
 export const count=(k,n=1)=>{pend[k]+=n;flush()};
 export function flush(){
   if(!pend.s&&!pend.c&&!pend.r)return;
