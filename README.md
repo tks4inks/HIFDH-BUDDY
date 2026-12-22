@@ -27,7 +27,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 
 - `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
 - `netlify/functions/check.mjs` the optional AI check.
-- `content/` theme stories. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once. `piles.txt` holds the hizb and juz summaries.
+- `content/` the page stories. `prose-*.txt` is the flowing telling people read. `stories-*.txt` holds a short line for the same ayahs, used by the flashcards and quiz. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once, and both files must use the same ranges. `piles.txt` holds the hizb and juz summaries.
 - `tools/` the scripts that made `site/data` from the source PDFs. Their input paths point at temporary folders, so set those before running them.
 
 ## Sources
@@ -42,4 +42,4 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 - Grammar: [Quranic Arabic Corpus](http://corpus.quran.com) v0.4, Copyright (C) 2011 Kais Dukes, GNU GPL, through [mustafa0x/quran-morphology](https://github.com/mustafa0x/quran-morphology). The tags in `site/data/w` are derived from it.
 - Tajwid: [quran-tajweed](https://github.com/quran-ws/quran-tajweed) rules, CC BY 4.0. Adapted: stored by word, and يا أيها counted as munfasil only.
 
-The theme stories are short retellings, not a tafsir. Have a teacher check them before wide use. The look-alike list was made by comparing wording by computer.
+The page stories are retellings based on the ayahs and Ibn Kathir's tafsir. They are not a translation or a tafsir. Have a teacher check them before wide use. The look-alike list was made by comparing wording by computer.

@@ -51,7 +51,7 @@ async function home(){
   const p=planNow(),x=B(p.b),[d,wd]=await Promise.all([load(p.b),loadWords([p.b])]),n=deck(d,wd).length,sk=streak();
   const due=IX.batches.map(q=>[q.b,stat(q.b).due]).filter(q=>q[1]&&q[0]!=p.b).sort((a,b)=>b[1]-a[1]).slice(0,8);
   main.innerHTML=`<section class="today"><div class="stack"><p class="meta">${p.done?"Today's pages are done. Alhamdulillah.":"Today's two pages"}${sk>1?` · ${sk} days in a row`:''}</p>
-  <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(d.story[0][1])}</p>
+  <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(opening(d))}</p>
   <div class="row"><button class="pri" data-deck="${p.b}">Start ${n} flashcards</button><a class="btn" href="#/b/${p.b}">Open the pages</a></div>
   <div class="row"><button data-done>${p.done?'Undo':'Mark today as revised'}</button><span class="row nw"><label>Move to page <input type="number" id="jump" min="1" max="604" inputmode="numeric" value="${2*p.b-1}"></label><button data-go>Go</button></span></div></div>${spread(p.b,'a')}</section>
   ${due.length?`<section class="sec"><h2>Due again</h2><p class="meta">Cards you found hard, and older pages coming back round.</p><ul class="tiles" style="margin-top:1rem">${due.map(q=>tile(q[0])).join('')}</ul></section>`:''}
@@ -73,8 +73,12 @@ async function pile(kind,n){
   main.innerHTML=`<p class="meta">${h?`Hizb pile ${n}, <a href="#/j/${j.n}">inside juz ${j.n}</a>`:`Juz pile ${n}`} · ${range(bs)}</p><h1>${esc(o.t)}</h1><p class="lead" style="margin-top:.8rem">${esc(o.s)}</p>${startNote?`<p class="note" style="margin-top:.5rem">${startNote}</p>`:''}
   <div class="row" style="margin-top:1.3rem"><button class="pri" data-deck="${bs.join()}">Start flashcards</button><a class="btn" href="#/q/${kind}/${n}">Take the quiz</a></div>
   ${kind=='j'?`<div class="row" style="margin-top:1rem">${j.h.map(x=>`<a class="btn" href="#/h/${x.n}">${range(x.b).replace('pages','Pages')}</a>`).join('')}</div>`:''}
-  <section class="sec"><h2>The thread of the pile</h2>${ds.map(d=>`<section style="margin-top:1.8rem"><h3><a href="#/b/${d.b}">Pages ${pp(d.b)}</a>: ${esc(d.t)}</h3><ul class="story" style="margin-top:.6rem">${d.story.map(s=>`<li><span class="note">${s[0]}</span><p>${esc(s[1])}</p></li>`).join('')}</ul></section>`).join('')}</section>`;
+  <section class="sec"><h2>The thread of the pile</h2>${ds.map(d=>`<section style="margin-top:1.8rem"><h3><a href="#/b/${d.b}">Pages ${pp(d.b)}</a>: ${esc(d.t)}</h3>${tale(d,r=>`<span class="note">${r}</span>`)}</section>`).join('')}</section>`;
 }
+/* The story as one continuous reading; each paragraph ends with the ayahs it tells. */
+const telling=d=>d.prose||d.story.map(s=>s[1]);
+const tale=(d,ref)=>`<div class="tale">${telling(d).map((t,i)=>`<p>${esc(t)} ${ref(d.story[i][0])}</p>`).join('')}</div>`;
+const opening=d=>{let o='';for(const s of telling(d)[0].split(/(?<=[.?!]) /)){if(o&&o.length+s.length>170)break;o+=(o&&' ')+s}return o};
 /* Words, tafsir sections and reasons for revelation, each folded until opened. */
 function deeper(d,wd){
   const ws=wordList(d,wd),fold=(t,n,h)=>n?`<details class="fold"><summary><h3>${t}</h3><span class="note">${n}</span></summary>${h}</details>`:'';
@@ -102,8 +106,8 @@ async function study(b){
   <div class="bar"><div class="seg" role="group" aria-label="Page view">${[['read','Read'],['first','First word'],['cover','Covered']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${mode==m[0]}">${m[1]}</button>`).join('')}</div>
   <div class="row"><button class="pri" data-deck="${b}">${n} flashcards</button><a class="btn" href="#/q/b/${b}">Quiz</a></div></div>
   <div class="spread" id="sp"></div><p class="note" id="hint" style="margin-top:.6rem"></p>
-  <section class="sec"><h2>The story of these pages</h2><ul class="story">${d.story.map(s=>`<li><button data-find="${s[0]}" title="Show on the page">${s[0]}</button><p>${esc(s[1])}</p></li>`).join('')}</ul>
-  <p class="note" style="margin-top:.6rem">Short retelling written for this app from the ayahs, with Ibn Kathir's sections as the guide. Tap any ayah on the page to read his tafsir in full.</p></section>
+  <section class="sec"><h2>The story of these pages</h2>${tale(d,r=>`<button data-find="${r}" title="Show on the page">${r}</button>`)}
+  <p class="note" style="margin-top:.6rem">A retelling written for this app from the ayahs and Ibn Kathir's tafsir. It is not a translation. Tap a number to see those ayahs on the page, or tap any ayah to read his tafsir in full.</p></section>
   ${deeper(d,wd)}
   <div class="pn">${pv?`<a class="btn" href="#/b/${pv.b}">Pages ${pp(pv.b)}</a>`:'<span></span>'}${nx?`<a class="btn" href="#/b/${nx.b}">Pages ${pp(nx.b)}</a>`:''}</div></div>`;
   paint(d);
@@ -271,7 +275,7 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <li>Grammar: the <a href="http://corpus.quran.com">Quranic Arabic Corpus</a> by Kais Dukes (version 0.4), in the <a href="https://github.com/mustafa0x/quran-morphology">corrected Arabic edition</a>.</li>
 <li>Tajwid: <a href="https://github.com/quran-ws/quran-tajweed">quran-tajweed</a> rules (CC BY 4.0), adapted: stored by word, and يا أيها counted as munfasil only.</li>
 <li>Reading: <a href="https://islamansiklopedisi.org.tr/mushaf">Mushaf, TDV İslâm Ansiklopedisi</a>; <a href="https://islamqa.info/en/answers/109885/the-division-of-the-quran-into-parts-and-portions">The division of the Qur'an into parts</a>, which cites Abu Dawud 1393 and Majmu' al-Fatawa 13/409–416; <a href="https://dergipark.org.tr/en/pub/amailad/article/1840176">a study of verbal similarities in memorizing</a>.</li></ul>
-<p>The theme stories are short retellings written for this app. They are a memory aid, not a tafsir. Please have a teacher check them before you share the app widely.</p></article>`}
+<p>The page stories are retellings written for this app from the ayahs and Ibn Kathir's tafsir. They are a memory aid, not a tafsir. Please have a teacher check them before you share the app widely.</p></article>`}
 
 /* ---------- routing and events ---------- */
 let cur;
