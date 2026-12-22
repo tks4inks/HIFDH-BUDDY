@@ -5,7 +5,7 @@
   if(!ios&&!android)return;
 
   /* Address of the deployed website, for accounts and leaderboards. Empty keeps them hidden in the apps. */
-  const API='';
+  const API='https://quiet-palmier-0ae49f.netlify.app';
 
   /* ---------- messages ---------- */
   const waiting=new Map(),on={};let n=0;

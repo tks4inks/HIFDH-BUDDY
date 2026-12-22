@@ -43,7 +43,7 @@ GitHub builds and tests both apps on each push (`.github/workflows/mobile.yml`).
 - Android release: set `SAFHA_KEYSTORE`, `SAFHA_KEYSTORE_PASSWORD`, `SAFHA_KEY_ALIAS` and `SAFHA_KEY_PASSWORD`, then `./gradlew bundleRelease`. Never commit the key.
 - iPhone: on a Mac with Xcode 26 or later, `brew install xcodegen`, `cd mobile/ios && xcodegen`, open `SafhaRecall.xcodeproj`, choose your team, and run.
 
-The site's address goes in `API` at the top of `site/native.js`. Accounts and leaderboards stay hidden in the apps until it is set.
+The site's address is `API` at the top of `site/native.js`. Accounts and leaderboards use it. Change it, then build the apps again, if the site moves to another address.
 
 ## Before the stores
 
