@@ -265,7 +265,7 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <h2>How pages match the juz</h2><p>Ten- and twenty-page piles start at pages 1, 21, 41 and so on, so that each is a clean count of pages. In your mushaf most juz begin one page later: juz 2 on page 22, juz 3 on page 42. Juz 7 begins on page 121 and juz 11 on page 201. The last pile runs to page 604.</p>
 <h2>When cards return</h2><p>A missed card comes back a few cards later and stays due today. A solid one returns after 1, 3, 7, 14 and then 30 days. Without an account, progress stays in this browser. With one, it follows you to your other devices.</p>
 <h2>Daily goal, streak and points</h2><p>Practice time runs while a page, a card or a quiz is open and you are using it. It stops when you put the phone down. Lowering your goal starts the next day. A streak counts the days you met your goal, and every seven days earn a rest day, up to two, which covers a day you miss. Points stop growing after about half an hour, because a little every day holds the Quran better than one long evening.</p>
-<h2>What an account stores</h2><p>Your email address, the name and country you choose, your groups, practice time, points and card progress. Other people see only your name, country, points and streak. Your email is used to sign you in, and for messages only if you agreed to them. You can delete the account and all of it under <a href="#/you">You</a>. Voice recordings are never stored.</p>
+<h2>What an account stores</h2><p>Your email address, the name and country you choose, your groups, practice time, points and card progress. Other people see only your name, country, points and streak. Group chats are kept for 30 days, and the last 200 messages at most. Only the members can open them, but they are not end-to-end encrypted. Your email is used to sign you in, and for messages only if you agreed to them. You can delete the account and all of it under <a href="#/you">You</a>. Voice recordings are never stored.</p>
 <h2>Answering by voice</h2><p>In the quiz, pick “Speak or type”. Recite or answer aloud and your words appear in the box while the app compares them with the answer. Recitation is matched word by word. An English meaning is matched on its key words, so if you said it well in other words, press “I had it right”.</p>
 <p>The browser does the listening. Chrome, Edge, Safari and Samsung Internet usually support it, and most of them send the sound to their own speech service. This app does not record or store it. If your browser cannot listen, use the microphone on your phone's keyboard, or type.</p>
 <p>Speech to text can tell which words you said. It cannot hear whether your makhraj, madd or ghunnah was right, and it may miss a wrong vowel. Your teacher's ear is still the test.</p>
@@ -285,14 +285,15 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 /* ---------- routing and events ---------- */
 let cur;
 /* Practice time runs on the pages, cards and quizzes. Reading a page needs no touch for up to 3 minutes. */
-const practising=()=>{const a=location.hash.split('/')[1];P.screen(dk.open?60:a=='b'?180:a=='q'?60:a=='j'||a=='h'?120:0)};
+const practising=()=>{const a=location.hash.split('/')[1];P.screen(dk.open?60:a=='b'?180:a=='q'?60:a=='j'||a=='h'?120:a=='g'&&acc.playing()?60:0)};
 async function route(){
-  const [,a,b,c]=location.hash.split('/');cur=null;practising();
-  document.querySelectorAll('.top nav a').forEach(x=>{const h=x.getAttribute('href');x.toggleAttribute('aria-current',h==(['method','you','ranks'].includes(a)?'#/'+a:a=='join'?'#/ranks':['link','password'].includes(a)?'#/you':a?'#/piles':'#/'))});
+  const [,a,b,c]=location.hash.split('/');cur=null;acc.leaveRoom();practising();
+  document.querySelectorAll('.top nav a').forEach(x=>{const h=x.getAttribute('href');x.toggleAttribute('aria-current',h==(['method','you','ranks'].includes(a)?'#/'+a:a=='join'||a=='g'?'#/g':['link','password'].includes(a)?'#/you':a?'#/piles':'#/'))});
   try{
-    if(!a)await home();else if(a=='piles')piles();else if(a=='method')method();else if(a=='you')acc.you();else if(a=='ranks')await acc.ranks();else if(a=='join')await acc.join(b||'');else if(a=='link')acc.link(b||'');else if(a=='password')acc.password();else if(a=='q')await startQuiz(b,c);
+    if(!a)await home();else if(a=='piles')piles();else if(a=='method')method();else if(a=='you')acc.you();else if(a=='ranks')await acc.ranks();else if(a=='g')await acc.together(b);else if(a=='join')await acc.join(b||'');else if(a=='link')acc.link(b||'');else if(a=='password')acc.password();else if(a=='q')await startQuiz(b,c);
     else if(a=='b'&&B(+b)){cur=await load(+b);await study(+b)}else if(a=='j'||a=='h')await pile(a,+b);else piles();
   }catch(e){console.error(e);main.innerHTML='<div class="stack"><h1>This page did not load</h1><p>Check your connection, then try again.</p><div><button data-retry>Try again</button></div></div>'}
+  acc.placeChat();
 }
 const expand=r=>{const [s,x]=r.split(':'),[a,b]=x.split('-').map(Number);return Array.from({length:(b||a)-a+1},(_,i)=>`${s}:${a+i}`)};
 document.addEventListener('click',e=>{
@@ -335,5 +336,5 @@ document.addEventListener('input',e=>{if(e.target.id=='said')heard(e.target.valu
 document.addEventListener('change',e=>{if(e.target.id=='surah'&&e.target.value)location.hash=`#/b/${e.target.value}`});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic)mic.stop()});
 addEventListener('hashchange',()=>{hush();Q=null;[dk,ay].forEach(x=>x.open&&x.close());route().then(()=>{scrollTo(0,0);main.focus({preventScroll:true})})});
-get('data/index.json').then(async x=>{IX=x;acc.init({esc,st,save,IX,pp,route});acc.chip();await acc.callback();return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});
+get('data/index.json').then(async x=>{IX=x;acc.init({esc,st,save,IX,pp,route,load,loadWords,cuePage,practising,today:()=>planNow().b,pile:pileOf});acc.chip();await acc.callback();return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});
 if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

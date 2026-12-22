@@ -3,13 +3,15 @@
    In the phone app (window.safhaConfig, see native.js) sign-in happens in the phone's browser. */
 import * as P from './practice.js';
 import {GOALS,later} from './rules.js';
+import * as chat from './chat.js';
+import * as game from './game.js';
 const $=(s,r=document)=>r.querySelector(s),main=$('#main'),store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}return null};
 let A,token=store('safha.token'),me=null,groups=[];try{me=JSON.parse(store('safha.me')||'null')}catch{}
 const app=window.safhaConfig,base=app?app.api||null:'',site=()=>(base||location.origin+location.pathname).replace(/\/$/,'');
 /* A = {esc,st,save,IX,pp,route} from app.js */
-export const init=a=>{A=a;st().dirty??={};if(token)sync()};
+export const init=a=>{A=a;game.init({...a,main,bySeg:()=>seg('by','What',BY,V.by)});st().dirty??={};if(token){if(Date.now()-(+store('safha.synced')||0)>6*36e5||Object.keys(st().dirty).length||P.outbox().days.length)sync();chat.resume()}};
 const st=()=>A.st,esc=s=>A.esc(s),remember=m=>{me=m;store('safha.me',m?JSON.stringify(m):null)};
-export const signedIn=()=>!!token;
+chat.setup({ticket:async id=>(await api(`groups/${id}/chat`,{method:'POST',body:{}})).ticket,base:base||'',esc,toast:t=>toast(t)});
 
 class Err extends Error{constructor(m,status){super(m);this.status=status}}
 async function api(path,{method='GET',body,...o}={}){
@@ -33,12 +35,13 @@ async function run(){
     try{r=await api('sync',{method:'POST',body:{...o,cards,since:rev,full}})}catch(e){ks.forEach(k=>s.dirty[k]=1);throw e}
     if(!token)return;
     P.inbox(r,o.days);for(const c of r.cards)for(const id in c)s.cards[id]=later(s.cards[id],c[id]);
-    rev=r.rev;A.save();store('safha.rev',String(rev));store('safha.full','1');full=false;more=r.more||Object.keys(s.dirty).length>0;
+    rev=r.rev;A.save();store('safha.rev',String(rev));store('safha.full','1');store('safha.synced',String(Date.now()));full=false;more=r.more||Object.keys(s.dirty).length>0;
   }
 }
 P.onChange((o,justMet)=>{chip();if(justMet){const n=P.myStreak().n;toast(`Today's goal is met. ${n>1?`${n} days in a row.`:'Your streak starts today.'}`);if(token)sync()}});
-document.addEventListener('visibilitychange',()=>{if(token&&Date.now()-lastSync>(document.hidden?12e4:3e5))sync()});
-setInterval(()=>{if(token&&!document.hidden&&Date.now()-lastSync>6e5)sync()},6e4);
+/* Every sync wakes the database for about 5 minutes, which costs credits, so practice is sent when the app is left,
+   at most every 15 minutes. Meeting the goal, the leaderboards and signing out send it at once. */
+document.addEventListener('visibilitychange',()=>{if(token&&document.hidden&&Date.now()-lastSync>9e5&&(P.outbox().days.length||Object.keys(st().dirty).length))sync()});
 addEventListener('online',()=>{if(token)sync()});
 
 /* ---------- small pieces ---------- */
@@ -59,12 +62,13 @@ export function panel(){
   <div class="stack"><h2>${streakLine(s)}</h2>${dots(7)}<p class="note">${restLine(s)}</p></div>
   <div class="stack"><h2><span id="pts">${x.points}</span> points today</h2><p id="chase">${token?`${P.weekPoints()} this week.`:'Sign in to keep your streak on every device and compare with friends.'}</p><p><a href="#/ranks">${token?'See the leaderboards':'Sign in or create an account'}</a></p></div></section>`;
 }
-/* One line about the person just ahead: the nearest group first, then everyone. Asked at most every 10 minutes. */
-let chased={at:0,h:''};
+/* One line about the person just ahead: the nearest group first, then everyone. Asked only just after a sync, while the database is awake. */
+let chased={at:0,h:store('safha.chase')||''};
 export async function chase(){
   if(!token||!me?.name)return;
-  if(Date.now()-chased.at>6e5){chased={at:Date.now(),h:''};try{if(!groups.length)groups=(await api('groups')).groups;const g=groups[0],b=await api(`board?by=points&day=${P.today()}&${g?`scope=group&group=${g.id}`:'scope=global'}`),i=b.rows.findIndex(r=>r.me),a=i>0?b.rows.slice(0,i).reverse().find(r=>r.value>b.me.value):null,where=g?`in ${esc(g.name)}`:'overall';
-    chased.h=!b.me?'':a?`You are number ${b.me.rank} ${where}, ${plural(a.value-b.me.value,'point')} behind ${esc(a.name)}.`:b.total>1&&b.me.value?`You are first ${where} this week.`:''}catch{}}
+  if(busy)await busy;
+  if(chased.at<lastSync&&Date.now()-lastSync<2e5){chased={at:Date.now(),h:''};try{if(!groups.length)groups=(await api('groups')).groups;const g=groups[0],b=await api(`board?by=points&day=${P.today()}&${g?`scope=group&group=${g.id}`:'scope=global'}`),i=b.rows.findIndex(r=>r.me),a=i>0?b.rows.slice(0,i).reverse().find(r=>r.value>b.me.value):null,where=g?`in ${esc(g.name)}`:'overall';
+    chased.h=!b.me?'':a?`You are number ${b.me.rank} ${where}, ${plural(a.value-b.me.value,'point')} behind ${esc(a.name)}.`:b.total>1&&b.me.value?`You are first ${where} this week.`:'';store('safha.chase',chased.h)}catch{}}
   if(chased.h&&$('#chase'))$('#chase').innerHTML=chased.h;
 }
 
@@ -84,6 +88,8 @@ function signIn(why){
 }
 async function askSettings(){if(app||base===null)return;try{const s=await(await identity()).getSettings();if(google!=!!s.providers?.google){google=!!s.providers?.google;if($('#auth')&&!$('#auth').email.value)A.route()}}catch{google=false;const b=$('[data-ac=google]');if(b&&!$('#auth').email.value)A.route()}}
 const human=e=>{const c=e?.cause,m=String(c?.json?.error_description||c?.json?.msg||e?.message||e);if(c?.status==404)return 'Sign-in is not switched on for this site yet.';return /not confirmed/i.test(m)?'Open the link in the email we sent you, then sign in.':/grant|password|no user/i.test(m)&&!/at least|characters/i.test(m)?'That email and password do not match.':/already/i.test(m)?'That email already has an account. Sign in instead.':/failed to fetch|load failed|networkerror/i.test(m)?'No connection. Try again when you are online.':/not found|JSON|unavailable/i.test(m)?'Sign-in is not switched on for this site yet.':m};
+/* Signing in can leave this page, so remember where the person was. */
+const comeBack=()=>{if(/^#\/(link|join|g|ranks)\b/.test(location.hash))store('safha.next',location.hash)};
 /* Identity has signed the person in. Swap that for our own token, then end the Identity session. */
 async function enter(){
   const r=await api('session',{method:'POST'});await adopt(r);try{await(await identity()).logout()}catch{}
@@ -161,29 +167,39 @@ export function you(){
 }
 
 /* ---------- leaderboards ---------- */
-const V={scope:'global',by:'week'};let seq=0;
+const V={scope:'global',by:'week'},BY=[['week','This week'],['all','All time'],['streak','Daily streak']];let seq=0;
 export async function ranks(){
   if(!token){main.innerHTML=`<div class="stack narrow"><h1>Leaderboards</h1><p class="lead">See how your week compares with everyone, with your country, or only with friends in a private group.</p>${signIn('An account is free.')}</div>`;form.err=form.msg='';askSettings();return}
   if(!me?.name){main.innerHTML=needName('Leaderboards');return}
-  main.innerHTML=`<h1>Leaderboards</h1><div class="bar"><div class="kinds" role="group" aria-label="Who" id="who"></div>${seg('by','What',[['week','This week'],['all','All time'],['streak','Daily streak']],V.by)}</div><div id="board" aria-live="polite"><p class="wait">Loading…</p></div>`;
+  main.innerHTML=`<h1>Leaderboards</h1><div class="bar"><div class="kinds" role="group" aria-label="Who" id="who"></div>${seg('by','What',BY,V.by)}</div><div id="board" aria-live="polite"><p class="wait">Loading…</p></div>`;
   who();const n=++seq;
   try{await sync();groups=(await api('groups')).groups;if(n!=seq||!$('#who'))return;if(V.scope.length>9&&!groups.some(g=>g.id==V.scope))V.scope='global';who();await board()}catch(e){if(n==seq&&$('#board'))token?$('#board').innerHTML=`<p role="alert">${esc(e.message)}</p><button data-retry style="margin-top:1rem">Try again</button>`:A.route()}
 }
-const who=()=>{$('#who').innerHTML=[['global','Everyone'],['country',me.country?esc(land(me.country)):'My country'],...groups.map(g=>[g.id,esc(g.name)]),['new','New group']].map(([v,t])=>`<button data-scope="${v}" aria-pressed="${v==V.scope}">${t}</button>`).join('')};
+const who=()=>{if($('#who'))$('#who').innerHTML=[['global','Everyone'],['country',me.country?esc(land(me.country)):'My country'],...groups.map(g=>[g.id,esc(g.name)]),['new','New group']].map(([v,t])=>`<button data-scope="${v}" aria-pressed="${v==V.scope}">${t}</button>`).join('')};
+const newGroup=`<div class="two"><form id="mk" class="box stack"><h2>Start a private group</h2><label class="fl">Group name <input name="name" minlength="2" maxlength="40" required></label><button class="pri">Make the group</button></form><form id="jn" class="box stack"><h2>Join with a code</h2><label class="fl">Code <input name="code" minlength="8" maxlength="9" autocapitalize="characters" autocomplete="off" required></label><button>Join</button></form></div><p id="fmsg" role="status" style="margin-top:1rem"></p>`;
 async function board(){
   const el=$('#board'),n=++seq;
-  if(V.scope=='new'){el.innerHTML=`<div class="two"><form id="mk" class="box stack"><h2>Start a private group</h2><label class="fl">Group name <input name="name" minlength="2" maxlength="40" required></label><button class="pri">Make the group</button></form><form id="jn" class="box stack"><h2>Join with a code</h2><label class="fl">Code <input name="code" minlength="8" maxlength="9" autocapitalize="characters" autocomplete="off" required></label><button>Join</button></form></div><p id="fmsg" role="status" style="margin-top:1rem"></p>`;return}
+  if(V.scope=='new'){el.innerHTML=newGroup;return}
   const g=groups.find(x=>x.id==V.scope),b=await api(`board?scope=${g?'group&group='+g.id:V.scope}&by=${V.by=='streak'?'streak':'points'}&period=${V.by}&day=${P.today()}`);if(n!=seq||!$('#board'))return;
   const unit=v=>V.by=='streak'?plural(v,'day'):plural(v,'point'),i=b.rows.findIndex(r=>r.me),up=i>0?b.rows.slice(0,i).reverse().find(r=>r.value>b.me.value):null;let last=0;
   const note=!b.group&&!b.listed?'You are hidden from the public leaderboards. You can change that under <a href="#/you">You</a>.':V.scope=='country'&&!me.country?'Choose your country under <a href="#/you">You</a> to see this board.':!b.me?`Practise today to get on this board.`:up?`You are number ${b.me.rank} of ${b.total}. ${unit(up.value-b.me.value)} more and you catch ${esc(up.name)}`.replace(/\.?$/,'.'):b.total>1?`You are number ${b.me.rank} of ${b.total}.`:b.group?'Only you so far. Invite someone.':'You are the first one here.';
   el.innerHTML=`<p class="lead">${note}</p>${b.rows.length?`<ol class="ranks">${b.rows.map(r=>{const gap=r.pos>last+1;last=r.pos;return `${gap?'<li class="gapr" aria-hidden="true">…</li>':''}<li class="${r.me?'me':''}"><span class="rk">${r.rank}</span><span class="nm"><b dir="auto">${esc(r.name)}</b>${r.me?' <span class="note">you</span>':''}<span class="note">${[r.country&&V.scope!='country'?esc(land(r.country)):'',r.today?'goal met today':'',r.best>r.value?`best ${r.best}`:''].filter(Boolean).join(' · ')}</span></span><span class="vl">${unit(r.value)}</span>${r.id?`<button class="quiet" data-ac="${b.group?'kick':'hide'}" data-id="${r.id}" aria-label="Remove ${esc(r.name)}">Remove</button>`:''}</li>`}).join('')}</ol>`:''}
-  ${g?`<div class="box stack" style="margin-top:2rem"><h3>Invite friends to ${esc(g.name)}</h3><p>Send them this link, or the code <b>${g.code.slice(0,4)}-${g.code.slice(4)}</b>. ${plural(b.group.size,'person').replace('persons','people')} in the group.</p><div class="row"><button class="pri" data-ac="share">Share the invite link</button>${g.owner?'<button data-ac="recode">Make a new link</button><button class="miss" data-ac="gdel">Delete the group</button>':'<button data-ac="leave">Leave the group</button>'}</div><p id="fmsg" role="status"></p></div>`:''}
+  ${g?`<div class="row" style="margin-top:1.5rem" ${$('#game')?'hidden':''}><a class="btn pri" href="#/g/${g.id}">Play and chat together</a></div><div class="box stack" style="margin-top:2rem"><h3>Invite friends to ${esc(g.name)}</h3><p>Send them this link, or the code <b>${g.code.slice(0,4)}-${g.code.slice(4)}</b>. ${plural(b.group.size,'person').replace('persons','people')} in the group.</p><div class="row"><button class="pri" data-ac="share">Share the invite link</button>${g.owner?'<button data-ac="recode">Make a new link</button><button class="miss" data-ac="gdel">Delete the group</button>':'<button data-ac="leave">Leave the group</button>'}</div><p id="fmsg" role="status"></p></div>`:''}
   <p class="note" style="margin-top:1.5rem">A day gives 10 points a minute up to 30 minutes, up to 200 for cards and right answers, and 50 for meeting your goal. Marking a card “Missed” costs nothing, so be honest.</p>`;
 }
+/* The groups screen, and one group's room with the live game (game.js). */
+export async function together(id){
+  if(!token||!me?.name){main.innerHTML=token?needName('Groups'):`<div class="stack narrow"><h1>Groups</h1><p class="lead">Make a private group, play live recall rounds together and talk while you revise.</p>${signIn('An account is free.')}</div>`;form.err=form.msg='';if(!token)askSettings();return}
+  const n=++seq,here=location.hash;if(!groups.length||!groups.some(g=>g.id==id)){main.innerHTML='<p class="wait">Loading…</p>';groups=(await api('groups')).groups;if(n!=seq||here!=location.hash)return}
+  const g=groups.find(g=>g.id==id);
+  if(!g){main.innerHTML=`<h1>Groups</h1><p class="lead" style="margin:.6rem 0 1.4rem">Play live recall rounds with friends, talk while you revise, and see who is ahead.</p>${groups.length?`<ul class="tiles">${groups.map(g=>`<li><a class="tile" href="#/g/${g.id}"><b dir="auto">${esc(g.name)}</b><span>${plural(g.size,'person').replace('persons','people')}</span></a></li>`).join('')}</ul>`:''}<section class="sec">${newGroup}</section>`;return}
+  V.scope=g.id;await game.room(g);if($('#board')&&location.hash==here)await board().catch(e=>{const b=$('#board');if(b)b.innerHTML=`<p role="alert">${esc(e.message)}</p>`});
+}
+export const leaveRoom=()=>{if(!/^#\/g\/./.test(location.hash))game.leave()},playing=()=>game.playing(),placeChat=()=>chat.place();
 export async function join(code){
   if(!token||!me?.name){store('safha.next',location.hash);main.innerHTML=token?needName('You are invited to a group'):`<div class="stack narrow"><h1>You are invited to a group</h1>${signIn('Sign in or create a free account to join your friends.')}</div>`;if(!token)askSettings();return}
   store('safha.next',null);
-  try{const r=await api('groups/join',{method:'POST',body:{code}});groups=r.groups;V.scope=r.id;history.replaceState(null,'','#/ranks');await A.route()}catch(e){main.innerHTML=`<div class="stack narrow"><h1>That did not work</h1><p>${esc(e.message)}</p><p><a href="#/ranks">Go to the leaderboards</a></p></div>`}
+  try{const r=await api('groups/join',{method:'POST',body:{code}});groups=r.groups;history.replaceState(null,'','#/g/'+r.id);await A.route()}catch(e){main.innerHTML=`<div class="stack narrow"><h1>That did not work</h1><p>${esc(e.message)}</p><p><a href="#/ranks">Go to the leaderboards</a></p></div>`}
 }
 
 /* ---------- events ---------- */
@@ -196,29 +212,29 @@ document.addEventListener('click',async e=>{
     if(d.scope){V.scope=d.scope;who();$('#board').innerHTML='<p class="wait">Loading…</p>';await board()}
     else if(d.by){V.by=d.by;document.querySelectorAll('[data-by]').forEach(x=>x.setAttribute('aria-pressed',x==t));if(V.scope!='new')await board()}
     else if(d.fm){form.mode=d.fm;form.err=form.msg='';A.route()}
-    else if(d.ac=='google'){(await identity()).oauthLogin('google')}
+    else if(d.ac=='google'){comeBack();(await identity()).oauthLogin('google')}
     else if(d.ac=='native'){t.disabled=true;await native();t.disabled=false}
     else if(d.ac=='approve'){t.disabled=true;await api('link/approve',{method:'POST',body:{id:d.id}});main.innerHTML='<div class="stack narrow"><h1>Done</h1><p class="lead">Go back to the Safha Recall app. It signs in by itself in a few seconds.</p></div>'}
-    else if(d.ac=='out'){await sync();await api('session',{method:'DELETE'}).catch(()=>{});token=null;store('safha.token',null);remember(null);groups=[];chased.at=0;A.route()}
-    else if(d.ac=='del'){if(!confirmed(t,'Press again to delete for good'))return;await api('me',{method:'DELETE'});for(const k of ['token','rev','full','who'])store('safha.'+k,null);token=null;remember(null);groups=[];A.route();toast('Your account and its data are deleted. This device keeps its own progress.')}
+    else if(d.ac=='out'){await sync();await api('session',{method:'DELETE'}).catch(()=>{});token=null;store('safha.token',null);store('safha.chase',null);chased={at:0,h:''};remember(null);groups=[];chat.close();A.route()}
+    else if(d.ac=='del'){if(!confirmed(t,'Press again to delete for good'))return;await api('me',{method:'DELETE'});for(const k of ['token','rev','full','who','chase','synced'])store('safha.'+k,null);token=null;chat.close();remember(null);groups=[];A.route();toast('Your account and its data are deleted. This device keeps its own progress.')}
     else if(d.ac=='emails'){const r=await api('emails'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.csv],{type:'text/csv'}));a.download=`safha-emails-${P.today()}.csv`;a.click();$('#emsg').textContent=`${plural(r.count,'account')}, ${r.agreed} agreed to email.`}
     else if(d.ac=='share'){const url=`${site()}/#/join/${g.code}`;if(navigator.share)await navigator.share({title:g.name,text:`Join my Quran revision group "${g.name}"`,url}).catch(()=>{});else{await navigator.clipboard.writeText(url);say('msg','Link copied.')}}
     else if(d.ac=='recode'){groups=(await api(`groups/${g.id}/code`,{method:'POST',body:{}})).groups;await board();say('msg','The old link no longer works.')}
     else if(d.ac=='kick'||d.ac=='hide'){if(!confirmed(t,'Sure?'))return;d.ac=='kick'?groups=(await api(`groups/${g.id}/remove`,{method:'POST',body:{id:d.id}})).groups:await api('hide',{method:'POST',body:{id:d.id}});await board()}
-    else if(d.ac=='leave'||d.ac=='gdel'){if(!confirmed(t,'Press again to confirm'))return;groups=(await api(d.ac=='leave'?`groups/${g.id}/leave`:`groups/${g.id}`,{method:d.ac=='leave'?'POST':'DELETE',body:{}})).groups;V.scope='global';who();await board()}
+    else if(d.ac=='leave'||d.ac=='gdel'){if(!confirmed(t,'Press again to confirm'))return;groups=(await api(d.ac=='leave'?`groups/${g.id}/leave`:`groups/${g.id}`,{method:d.ac=='leave'?'POST':'DELETE',body:{}})).groups;chat.close(g.id);V.scope='global';if($('#game'))location.hash='#/g';else{who();await board()}}
   }catch(x){if(d.ac=='google'){if(!/Redirecting/.test(x.message))say('err',human(x));return}t.disabled=false;const b=$('#amsg')&&['out','del'].includes(d.ac)?$('#amsg'):$('#fmsg')||$('#emsg');if(b){b.textContent=x.message;b.className='err'}else if($('#board'))$('#board').innerHTML=`<p role="alert">${esc(x.message)}</p>`}
 });
 document.addEventListener('submit',async e=>{
   const f=e.target;if(!['auth','newpw','profile','mk','jn'].includes(f.id))return;e.preventDefault();const v=Object.fromEntries(new FormData(f)),b=f.querySelector('button.pri')||f.querySelector('button');b.disabled=true;say('msg','One moment…');
   try{
     if(f.id=='auth'){const I=await identity();
-      if(/^#\/(link|join)\//.test(location.hash))store('safha.next',location.hash);
+      comeBack();
       if(form.mode=='lost'){await I.requestPasswordRecovery(v.email);say('msg','If that address has an account, a reset link is on its way.')}
       else if(form.mode=='up'){const u=await I.signup(v.email,v.pw);if(u.confirmedAt){await enter();A.route()}else say('msg',`We sent a link to ${v.email}. Open it to finish. Check the spam folder too.`)}
       else{await I.login(v.email,v.pw);await enter();A.route()}
     }else if(f.id=='newpw'){await(await identity()).updateUser({password:v.pw});await enter();location.hash='#/you'}
     else if(f.id=='profile'){const first=!me.name;remember((await api('me',{method:'PATCH',body:{name:v.name,country:v.country,public:!!v.public,mail:!!v.mail}})).me);chased.at=0;if(first)A.route();else say('msg','Saved.')}
-    else{const r=await api(f.id=='mk'?'groups':'groups/join',{method:'POST',body:v});groups=r.groups;V.scope=r.id;who();await board()}
+    else{const r=await api(f.id=='mk'?'groups':'groups/join',{method:'POST',body:v});groups=r.groups;location.hash='#/g/'+r.id}
   }catch(x){say('err',['auth','newpw'].includes(f.id)?human(x):x.message)}
   b.disabled=false;
 });

@@ -1,5 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {GOALS,MAX_SECONDS,points,streak,later} from '../../site/rules.js';
+import {ticket,shutOut,forgetUser,closeRoom} from './chat.mjs';
 
 class Fail extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(s,m)=>{throw new Fail(s,m)};
@@ -73,7 +74,9 @@ async function route(r){
     return json({me:mine(ctx,n)});
   }
   if(key=='DELETE me'){
-    // Identity first: if that fails the account is still whole and the person can try again.
+    const {rows:rooms}=await q('SELECT g.id,g.owner=$1 AS own FROM groups g JOIN members m ON m.group_id=g.id WHERE m.user_id=$1',[u.id]);
+    for(const g of rooms)await(g.own?closeRoom(ctx.chat(),g.id):forgetUser(ctx.chat(),g.id,u.id));
+    // Then Identity: if that fails the account is still whole and the person can try again.
     try{await ctx.identity.deleteUser(u.id)}catch(e){if(e?.status!=404)throw e}
     await q('DELETE FROM users WHERE id=$1',[u.id]);return json({ok:true});
   }
@@ -167,9 +170,10 @@ async function groups({req,path,body,q,ctx},u){
   if(!UUID.test(id||''))fail(404,'That group was not found.');
   const {rows:[g]}=await q('SELECT g.* FROM groups g JOIN members m ON m.group_id=g.id AND m.user_id=$2 WHERE g.id=$1',[id,u.id]);if(!g)fail(404,'You are not in that group.');
   const own=()=>g.owner==u.id||fail(403,'Only the person who made the group can do that.');
-  if(m=='POST'&&act=='leave'){if(g.owner==u.id)fail(400,'You made this group. Delete it instead.');await q('DELETE FROM members WHERE group_id=$1 AND user_id=$2',[id,u.id]);return list()}
-  if(m=='POST'&&act=='remove'){own();if(!UUID.test(body.id)||body.id==u.id)fail(400,'No such person.');await q('DELETE FROM members WHERE group_id=$1 AND user_id=$2',[id,body.id]);await q('UPDATE groups SET code=$2 WHERE id=$1',[id,code(8)]);return list()}
+  if(m=='POST'&&act=='leave'){if(g.owner==u.id)fail(400,'You made this group. Delete it instead.');await q('DELETE FROM members WHERE group_id=$1 AND user_id=$2',[id,u.id]);await shutOut(ctx.chat(),id);return list()}
+  if(m=='POST'&&act=='remove'){own();if(!UUID.test(body.id)||body.id==u.id)fail(400,'No such person.');await q('DELETE FROM members WHERE group_id=$1 AND user_id=$2',[id,body.id]);await q('UPDATE groups SET code=$2 WHERE id=$1',[id,code(8)]);await shutOut(ctx.chat(),id);return list()}
+  if(m=='POST'&&act=='chat')return{ticket:await ticket(ctx.chat(),{group:id,user:u.id,name:u.name,owner:g.owner==u.id})};
   if(m=='POST'&&act=='code'){own();await q('UPDATE groups SET code=$2 WHERE id=$1',[id,code(8)]);return list()}
-  if(m=='DELETE'){own();await q('DELETE FROM groups WHERE id=$1',[id]);return list()}
+  if(m=='DELETE'){own();await closeRoom(ctx.chat(),id);await q('DELETE FROM groups WHERE id=$1',[id]);return list()}
   fail(404,'Not found.');
 }
