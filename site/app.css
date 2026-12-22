@@ -147,3 +147,28 @@ textarea[dir=rtl]{font-family:Hafs,serif;font-size:1.6rem;line-height:1.9}
 .ltr{min-width:1.6rem;text-align:left;font-family:Sans,sans-serif;font-size:1.05rem;color:var(--blue)}.opt[dir=rtl] .ltr{text-align:right}
 @media(prefers-reduced-motion:no-preference){.mic.on svg{animation:beat 1.2s ease-in-out infinite}@keyframes beat{50%{transform:scale(1.18)}}}
 @media(max-width:820px){.qbar{flex-direction:column;align-items:stretch}.qbar .kinds{margin:0 -1rem;padding:0 1rem .4rem}.qbar .seg button{flex:1}}
+/* practice, account and leaderboards */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#chip{color:#fff;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums;padding:.35rem .8rem;border-radius:99px;border:1.5px solid #ffffff80;background:linear-gradient(#2a86ad,#2a86ad) left/var(--m,0%) 100% no-repeat}
+#chip.met{background:var(--ok);border-color:#fff}
+.habit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1.6rem clamp(1.5rem,4vw,3.5rem);background:var(--wash);padding:1.4rem;border-radius:10px;align-items:start}
+.habit h2{font-size:1.5rem}.mins b{font:500 2.6rem/1 Head,serif}
+.dots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,2.6rem));gap:.5rem}
+.sec>.dots{margin-top:1rem}
+.dots li{display:grid;justify-items:center;gap:.15rem;font-size:.95rem;color:var(--soft)}
+.dots i{width:1.7rem;height:1.7rem;border-radius:50%;border:1.5px solid #8fb3c1;background:#fff}.dots .some i{background:linear-gradient(0deg,#9cc9dc 50%,#fff 50%)}.dots .met i{background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4 8-9' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E");border-color:var(--ok)}.dots .now i{outline:2px solid var(--blue);outline-offset:2px}
+.narrow{max-width:560px}.box{border:1px solid var(--line);border-radius:10px;padding:1.3rem}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1.2rem}.two h2{font-size:1.4rem}
+.fl{display:grid;gap:.3rem;justify-items:stretch}.fl input,.fl select{width:100%}.ck{align-items:flex-start}.ck input{width:1.3rem;height:1.3rem;margin:.15rem 0 0;flex:none;accent-color:var(--blue)}
+input[type=email],input[type=password],input:not([type]){font:inherit;padding:.45rem .7rem;border:1.5px solid #8fb3c1;border-radius:8px;min-height:44px;background:#fff;color:inherit}
+.or{color:var(--soft);text-align:center;max-width:none}.err{color:#a3155f}.okmsg{color:var(--ok)}#fmsg:empty,#emsg:empty,#amsg:empty{display:none}
+.box .seg{justify-self:start}
+.ranks{list-style:none;margin:1.2rem 0 0;padding:0;max-width:760px}
+.ranks li{display:grid;grid-template-columns:2.6rem minmax(0,1fr) auto auto;gap:.8rem;align-items:center;padding:.7rem .6rem;border-top:1px solid var(--line)}
+.ranks .rk{font:500 1.4rem Head,serif;color:var(--blue);font-variant-numeric:tabular-nums}.ranks .nm{overflow-wrap:anywhere}.ranks .nm>.note:last-child{display:block}.ranks .vl{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ranks .me{background:var(--page);border-radius:8px}.ranks .gapr{display:block;padding:.1rem 1rem;color:var(--soft)}.ranks button{min-height:36px;padding:.2rem .5rem}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:.3rem 2rem;margin-top:1.2rem}
+.map div{display:grid;grid-template-columns:2rem repeat(12,minmax(0,1fr));gap:3px;align-items:center}.map .c{aspect-ratio:1;border-radius:3px;border:1px solid var(--line);background:color-mix(in srgb,var(--blue) var(--p),#fff)}.map .c:hover{border-color:var(--deep)}
+.steps{list-style:none;margin:1rem 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:1.5rem 3rem}.steps li{display:grid;gap:.3rem;align-content:start}
+.toast{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:20;background:var(--ok);color:#fff;font-weight:700;padding:.8rem 1.3rem;border-radius:10px;width:max-content;max-width:90vw;box-shadow:0 8px 30px #06293a55}
+@media(max-width:820px){.top .wide{display:none}}
+@media(max-width:640px){.top{flex-wrap:wrap;gap:.2rem .6rem}.top nav{order:3;width:100%;justify-content:space-between}.ranks li{gap:.5rem;padding:.7rem .3rem}#who{width:100%}}

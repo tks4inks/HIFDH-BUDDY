@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Safha Recall</string>
+    <color name="deep">#0b4a66</color>
+    <color name="page">#def3fc</color>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#0a6c96</item>
+        <item name="android:windowBackground">@color/deep</item>
+        <item name="android:statusBarColor">@color/deep</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
