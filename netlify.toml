@@ -1,5 +1,7 @@
 [build]
   publish = "site"
+  # Skips the deploy, and its credits, when a push changes nothing the website uses. "Trigger deploy" always builds.
+  ignore = '[ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] && git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- site netlify netlify.toml package.json package-lock.json'
 
 [functions]
   directory = "netlify/functions"
