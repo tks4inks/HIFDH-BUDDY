@@ -15,7 +15,7 @@ People can practise without an account. With one (Google or any email address) t
 This needs a deploy from this repository on one of Netlify's credit-based plans (every new Netlify account has one). The zip has no accounts.
 
 1. Deploy. Netlify creates the database and its tables by itself from `netlify/database/migrations`.
-2. In your Netlify project open **Identity** and select **Enable Identity**.
+2. Open `https://app.netlify.com/projects/YOUR-PROJECT-NAME/identity` and select **Enable Identity**. In the menus it is **Identity**, which some accounts show under **Project configuration**.
 3. Under **Identity > Registration > External providers**, select **Add provider**, then Google. The default setting works at once, but Google then names "Netlify Identity" on its sign-in screen. To show your own name, enter your own Google client ID and secret there.
 4. Leave registration on **Open**, and leave email confirmation on. Without confirmation anyone could register with your address and get the email list.
 5. Under **Project configuration > Environment variables**, add `ADMIN_EMAILS` with your own email address (several with commas), then redeploy.
@@ -58,7 +58,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 - `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `accounts.js` sign-in, leaderboards and the You page, `practice.js` practice time and streak, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
 - `mobile/` the Android and iPhone apps, with the daily alarm and phone lock. See [mobile/README.md](mobile/README.md). `site/native.js` links the pages to them and does nothing in a browser.
 - `netlify/functions/check.mjs` the optional AI check. `app.mjs` and `netlify/lib/api.mjs` the accounts server.
-- `content/` theme stories. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once. `piles.txt` holds the hizb and juz summaries.
+- `content/` the page stories. `prose-*.txt` is the flowing telling people read. `stories-*.txt` holds a short line for the same ayahs, used by the flashcards and quiz. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once, and both files must use the same ranges. `piles.txt` holds the hizb and juz summaries.
 - `tools/` the scripts that made `site/data` from the source PDFs. Their input paths point at temporary folders, so set those before running them.
 
 ## Sources
@@ -73,4 +73,4 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 - Grammar: [Quranic Arabic Corpus](http://corpus.quran.com) v0.4, Copyright (C) 2011 Kais Dukes, GNU GPL, through [mustafa0x/quran-morphology](https://github.com/mustafa0x/quran-morphology). The tags in `site/data/w` are derived from it.
 - Tajwid: [quran-tajweed](https://github.com/quran-ws/quran-tajweed) rules, CC BY 4.0. Adapted: stored by word, and يا أيها counted as munfasil only.
 
-The theme stories are short retellings, not a tafsir. Have a teacher check them before wide use. The look-alike list was made by comparing wording by computer.
+The page stories are retellings based on the ayahs and Ibn Kathir's tafsir. They are not a translation or a tafsir. Have a teacher check them before wide use. The look-alike list was made by comparing wording by computer.
