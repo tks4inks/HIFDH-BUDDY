@@ -26,6 +26,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 ## What is where
 
 - `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
+- `mobile/` the Android and iPhone apps, with the daily alarm and phone lock. See [mobile/README.md](mobile/README.md). `site/native.js` links the pages to them and does nothing in a browser.
 - `netlify/functions/check.mjs` the optional AI check.
 - `content/` theme stories. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once. `piles.txt` holds the hizb and juz summaries.
 - `tools/` the scripts that made `site/data` from the source PDFs. Their input paths point at temporary folders, so set those before running them.
