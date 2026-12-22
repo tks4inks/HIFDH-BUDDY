@@ -201,4 +201,29 @@ input[type=email],input[type=password],input:not([type]){font:inherit;padding:.4
 .col button{border:0;background:var(--page);color:var(--deep);font:500 clamp(1.25rem,.9rem + 1.6vw,1.9rem) Head,serif;min-height:clamp(52px,7vw,76px);padding:0;border-radius:7px}.col button:hover:not(:disabled){background:#fff}.col button:disabled{cursor:default}.col .gone{background:#ffffff12}
 .ghead{display:flex;justify-content:space-between;font-size:1.2rem}.clock{font-variant-numeric:tabular-nums}
 .gq{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,240px);gap:1.5rem;margin-top:1rem;align-items:start}.gq .pg{border:1px solid var(--line)}.opt.mine{border:2px solid var(--blue);background:var(--page)}.good-t{color:var(--ok)}.miss-t{color:var(--rose)}
-@media(max-width:640px){.gq{grid-template-columns:1fr}.gq .pg{max-width:230px;justify-self:center;order:2}.top nav a{padding:.5rem .35rem}.sc li{flex-basis:100px}}
+@media(max-width:640px){.gq{grid-template-columns:1fr}.gq .pg{max-width:230px;justify-self:center;order:2}.top nav a{padding:.5rem .35rem}.sc li{flex-basis:140px}}
+/* rounds */
+#game{scroll-margin-top:6rem}.rounds{list-style:none;margin:.8rem 0 0;padding:0;display:grid;gap:1rem}
+.col .won{background:var(--ok);color:#fff;font-size:clamp(1rem,.8rem + 1vw,1.5rem)}.col .won:hover:not(:disabled){background:#125a3d}.col .lost{background:#ffffff26;color:#fff}.col .lost:hover:not(:disabled){background:#ffffff40}
+.times{list-style:none;margin:0;padding:0;max-width:420px}.times li{display:grid;grid-template-columns:minmax(0,1fr) auto 4rem;gap:1rem;padding:.4rem .6rem;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.times b{text-align:right}.times .me{background:var(--page);border-radius:6px}
+/* the daily path */
+.today .go{font-size:1.2rem;min-height:56px}.today .between{flex-wrap:nowrap}
+.path{list-style:none;margin:0;padding:0}.path button{width:100%;justify-content:flex-start;gap:.9rem;border-color:transparent;font-weight:400;color:var(--ink);padding:.3rem .4rem;position:relative}
+.path i{width:1.3rem;height:1.3rem;border-radius:50%;border:2px solid #8fb3c1;background:#fff;flex:none;z-index:1}
+.path li+li button::before{content:"";position:absolute;left:calc(.4rem + .65rem);bottom:calc(50% + .6rem);height:1.7rem;border-left:2px solid #c9dfe8}
+.path .now button{font-weight:700}.path .now i{border-color:var(--blue);background:radial-gradient(var(--blue) 45%,#fff 50%)}
+.path .did i{border-color:var(--ok);background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 12.5 4 4 8-9' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E")}
+.more{gap:0 .4rem;margin-left:-.6rem}.more>*{font-weight:400;padding:.3rem .6rem}
+.hello{max-width:460px;gap:1.3rem}.hello h2{font-size:1.5rem}.hello .seg button{flex:1}.hello>.pri{font-size:1.2rem;min-height:56px}
+#step{position:fixed;inset:auto 0 0;z-index:10;display:flex;gap:1rem;align-items:center;justify-content:center;padding:.7rem clamp(1rem,4vw,3rem) calc(.7rem + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 24px #06293a1f}
+#step>div{flex:1;max-width:520px;display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;align-items:baseline}#step progress{grid-column:1/-1}#step .note{text-align:right}#step button{flex:none}
+.stepping main{padding-bottom:9rem}.stepping #chat:not(.docked){bottom:5.6rem}.stepping .toast{bottom:6rem}
+#end{width:min(420px,92vw)}.fin{display:grid;gap:.9rem;justify-items:stretch;text-align:center;padding:2rem 1.5rem 1.5rem}.fin svg{color:var(--ok);justify-self:center}.fin p{max-width:none}
+/* tabs, options */
+.tabs{display:flex;margin:1.1rem 0;max-width:560px}.tabs button{flex:1;padding:.45rem .3rem}
+[data-pane=page]{display:grid;gap:.7rem;justify-items:start}[data-pane=page] .spread{width:100%}
+.drill{margin-top:1.6rem}.part{margin-top:2rem;scroll-margin-top:5rem}
+#opts{width:min(560px,94vw)}#opts .seg{justify-self:start}.kinds.wrap{flex-wrap:wrap;overflow:visible}.ob{flex:none;font-weight:400;border-color:var(--line);padding:.3rem .8rem}
+.dh progress,.qbar progress{flex:1;min-width:0}.qbar{flex-direction:row!important;align-items:center!important}
+@media(max-width:820px){.today .spread{width:190px;justify-self:center}.today{gap:1rem}.today .stack{gap:.8rem}}
+@media(max-width:640px){[data-pane=page] .spread{width:calc(100% + 2rem)}.df .mic{min-width:0}.study h1{font-size:1.6rem}}

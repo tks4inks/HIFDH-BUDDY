@@ -4,6 +4,14 @@ Daily Quran revision for huffadh, two facing mushaf pages at a time.
 
 It covers the whole Quran, pages 1 to 604: 302 two-page batches, 60 ten-page piles, 30 juz piles, 87,504 flashcards and about 281,000 possible quiz questions. Each two pages also list words to know, Ibn Kathir's sections and the ayahs that have a report on why they were revealed.
 
+## The daily path
+
+A first visit asks two things, where someone is revising and how long each day, then opens the first step. Today splits the daily goal into steps of about five minutes: recite the covered pages, recall with flashcards, understand the story, test yourself (`site/steps.js`). A step ends at the first natural stop after its time. It can be finished early or left and picked up again. The Recall step serves due cards first, including those of older pages, then new ones with the kinds taking turns. Every full deck, quiz, page and pile stays open at any time, and all practice counts.
+
+Meeting the daily goal is the one finish line. It marks today's pages as revised if they were opened that day, and the next day moves on. Pages chosen after the goal was met wait for the next day.
+
+Card kinds, quiz topics and the way of answering are behind an Options button, which remembers the last choice outside the steps.
+
 ## Accounts, leaderboards and streaks
 
 People can practise without an account. With one (Google or any email address) their streak, goal and card progress follow them to every device, and they appear on the leaderboards: everyone, their country, and private groups joined by link or code.
@@ -24,11 +32,11 @@ Set `DATABASE_URL` to use another Postgres instead of Netlify Database. Apply th
 
 ### Group room
 
-Every private group has a room under **Groups**: a live game, the chat and the group's leaderboard on one screen.
+Every private group has a room under **Groups**: rounds to play together, the chat and the group's leaderboard on one screen.
 
-The game is a board of five topics, with 15 or 25 tiles. A member picks the pages (today's two, ten or a juz) and the topics, and the app makes the questions from its cards and quizzes. One person picks a tile and everyone answers it at the same time. A right answer earns the tile's points and the fastest right one 50 more, and that person picks next. Recall tiles are spoken from memory and judged by each person, with no prize for speed. Someone who leaves does not hold the others up. Game points decide the round only; time and right answers count towards the daily goal and the leaderboards as usual. The rules are in `netlify/lib/game.mjs`, the screen in `site/game.js`.
+The game is a round: a board of five topics, with 15 or 25 tiles from the pages and topics a member picks (today's two pages, ten or a juz). A round stays open for 1, 3 or 7 days, and up to five can be open at once, so friends play in their own time and place. Each player's clock starts when the question and its page photo are on their own screen and stops when they tap, so a slow network costs nothing. The shortest right answer earns the whole tile, the next 80%, 60%, 50% and 40%, whoever played first, and points settle as later players finish. Recall tiles are recited from memory and judged by each person, for full points without a prize for speed, so nobody is rewarded for rushing the Quran. A player sees an answer and the others' times only after answering. Times are measured on the player's device, so this trusts friends to play fair. Round points decide the round only; practice time and right answers count towards the daily goal and the leaderboards as usual. The rules are in `netlify/lib/game.mjs`, the screen in `site/game.js`.
 
-The chat is open to members only. It stays on screen while people revise, does not count as practice time, and keeps the last 200 messages for up to 30 days. People can delete their own messages, and the person who made the group can delete any. Chat and game are stored in Netlify Blobs (`netlify/lib/chat.mjs`), not in the database, because a database that stays awake uses credits. New messages show within about 5 seconds while the chat is open, and moves in a game within about 2. There are no push notifications.
+The chat is open to members only. It stays on screen while people revise, does not count as practice time, and keeps the last 200 messages for up to 30 days. People can delete their own messages, and the person who made the group can delete any. Chat and game are stored in Netlify Blobs (`netlify/lib/chat.mjs`), not in the database, because a database that stays awake uses credits. New messages and scores show within about 5 seconds while the room or the chat is open. There are no push notifications.
 
 ### Rules
 
@@ -61,7 +69,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 
 ## What is where
 
-- `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `accounts.js` sign-in, leaderboards and the You page, `practice.js` practice time and streak, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
+- `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `steps.js` the daily path, `accounts.js` sign-in, leaderboards and the You page, `practice.js` practice time and streak, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
 - `mobile/` the Android and iPhone apps, with the daily alarm and phone lock. See [mobile/README.md](mobile/README.md). `site/native.js` links the pages to them and does nothing in a browser.
 - `netlify/functions/check.mjs` the optional AI check. `app.mjs` and `netlify/lib/api.mjs` the accounts server.
 - `content/` the page stories. `prose-*.txt` is the flowing telling people read. `stories-*.txt` holds a short line for the same ayahs, used by the flashcards and quiz. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once, and both files must use the same ranges. `piles.txt` holds the hizb and juz summaries.

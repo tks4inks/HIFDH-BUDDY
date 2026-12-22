@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.regex.Pattern
 
 /** Runs the real lock on a phone or emulator. CI grants the permissions first (mobile/android/test-lock.sh). */
 @RunWith(AndroidJUnit4::class)
@@ -59,6 +60,13 @@ class LockOnPhoneTest {
         while (!ok()) { assertTrue("waited for $what, front is ${phone.currentPackageName}", SystemClock.uptimeMillis() < end); SystemClock.sleep(200) }
     }
 
+    /** The first open asks where to revise. Skipping it brings the Today page. */
+    private fun pagesLoad() {
+        assertNotNull("the pages load", phone.wait(Until.findObject(By.text(Pattern.compile("(?s).*(Where are you revising|flashcards).*"))), 40_000))
+        js(current(), "document.querySelector('[data-skip]')?.click()")
+        assertNotNull("Today shows", phone.wait(Until.findObject(By.textContains("flashcards")), 40_000))
+    }
+
     @Test fun coversOtherAppsAndLeavesCallsOpen() {
         assumeTrue(!Owner.active(app))
         lockNow()
@@ -79,7 +87,7 @@ class LockOnPhoneTest {
         assumeTrue(!Owner.active(app))
         lockNow()
         phone.findObject(By.text("Start revising")).click()
-        assertNotNull("the pages load", phone.wait(Until.findObject(By.textContains("flashcards")), 40_000))
+        pagesLoad()
         shot("pages")
         val main = current()
         js(main, "dispatchEvent(new CustomEvent('safha:practice',{detail:{date:'$today',seconds:600,goalSeconds:1200,met:false}}))")
@@ -100,7 +108,7 @@ class LockOnPhoneTest {
     @Test fun revisingIsCountedByThePagesAndReachesTheLock() {
         assumeTrue(!Owner.active(app))
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        assertNotNull("the pages load", phone.wait(Until.findObject(By.textContains("flashcards")), 40_000))
+        pagesLoad()
         store.practice = Practice()
         js(current(), "location.hash='#/q/b/1'")
         waitFor("practice time", 45_000) {

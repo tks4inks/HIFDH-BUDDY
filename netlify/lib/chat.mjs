@@ -2,7 +2,7 @@
    The database is asked once, when the chat opens: a member gets a signed ticket that works for that room only.
    When someone leaves or is removed the room's epoch changes, which ends every ticket. Members fetch a new one by themselves. */
 import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {NONE,act,advance,seen,view,without} from './game.mjs';
+import {NONE,read,act,advance,view,without} from './game.mjs';
 const KEEP=200,DAYS=30,LIFE=2*36e5,TEXT=500;
 const CORS={'access-control-allow-origin':'*','access-control-allow-headers':'authorization, content-type','access-control-allow-methods':'GET, POST, DELETE','access-control-max-age':'86400'};
 const json=(o,status=200)=>Response.json(o,{status,headers:{'cache-control':'no-store',...CORS}});
@@ -17,7 +17,7 @@ async function change(store,key,empty,f){
   for(let i=0;i<8;i++){const r=await store.get(key),d=f(structuredClone(r?.data||empty));if(!d)return null;if(await store.put(key,d,r?.etag))return d;await new Promise(x=>setTimeout(x,20+Math.random()*60*i))}
   throw Error('the room is busy');
 }
-const talk=(s,g,f)=>change(s,'room/'+g,EMPTY,f),play=(s,g,f)=>change(s,'game/'+g,NONE,f);
+const talk=(s,g,f)=>change(s,'room/'+g,EMPTY,f),play=(s,g,f)=>change(s,'game/'+g,NONE,d=>f(read(d)));
 async function secret(store){
   let r=await store.get('key');if(!r){await store.put('key',{k:randomBytes(32).toString('base64url')},null);r=await store.get('key')}return r.data.k;
 }
@@ -42,9 +42,9 @@ export async function handleChat(req,store){
     const old=Date.now()-DAYS*864e5;
     if(req.method=='GET'){
       const at=new URL(req.url).searchParams,gv=at.get('g'),now=Date.now();
-      const [d,g]=await Promise.all([store.get('room/'+t.g).then(r=>r?.data||EMPTY),gv==null?null:store.get('game/'+t.g).then(r=>r?.data||NONE)]);if(d.epoch!=t.e||d.closed)return json({error:'ticket'},401);
+      const [d,g]=await Promise.all([store.get('room/'+t.g).then(r=>r?.data||EMPTY),gv==null?null:store.get('game/'+t.g).then(r=>read(r?.data||NONE))]);if(d.epoch!=t.e||d.closed)return json({error:'ticket'},401);
       const r=show({...d,m:d.m.filter(m=>m.t>old)});const out=r.v==at.get('v')?{v:r.v}:r;
-      if(g){let x=g;if(advance(structuredClone(g),now)||seen(structuredClone(g),t.u,now)){x=await play(store,t.g,y=>advance(seen(y,t.u,now)||y,now)||y)}if(String(x.ver)!=gv)out.game=view(x,t.u,now)}
+      if(g){let x=g;if(advance(structuredClone(g),now))x=await play(store,t.g,y=>advance(y,now)||y);if(String(x.ver)!=gv)out.game=view(x,t.u,now)}
       return json(out);
     }
     const raw=await req.text();let b=null;try{b=raw.length<2e5&&JSON.parse(raw)}catch{}

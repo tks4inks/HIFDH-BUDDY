@@ -1,4 +1,4 @@
-// Chat and live game of the friends groups. The work is in netlify/lib/chat.mjs and game.mjs.
+// Chat and rounds of the friends groups. The work is in netlify/lib/chat.mjs and game.mjs.
 // The limit is per network address, so a family playing at home shares it.
 import {getStore} from '@netlify/blobs';
 import {blobStore,handleChat} from '../lib/chat.mjs';
