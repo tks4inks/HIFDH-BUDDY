@@ -21,16 +21,17 @@ final class Bridge: NSObject, ObservableObject, WKScriptMessageHandlerWithReply,
         switch name {
         case "state": return await state()
         case "setPlan":
-            let to = Plan(enabled: a["enabled"] as? Bool ?? false, minute: min(max(a["minute"] as? Int ?? 360, 0), 1439))
+            let to = Plan(enabled: a["enabled"] as? Bool ?? false, minute: min(max(a["minute"] as? Int ?? 360, 0), Reminder.latest))
             Shared.commitment = Shared.commitment.changed(to: to, now: Date())
             await Reminder.refresh()
             return await state()
         case "practice":
             guard let date = a["date"] as? String, let s = a["seconds"] as? Int, let g = a["goalSeconds"] as? Int, let met = a["met"] as? Bool
             else { return nil }
-            let was = Shared.locked
+            let before = Shared.practice
             Shared.practice = Practice(date: date, seconds: s, goalSeconds: g, met: met)
-            if was != Shared.locked { Lock.sync(); await changed() }
+            // Reaching the goal opens the phone, and cancels today's alarm if it has not rung yet.
+            if met != before.met || date != before.date { await Reminder.refresh(); await changed() }
         case "grant":
             await Reminder.allow(a["id"] as? String ?? "")
             await Reminder.refresh()

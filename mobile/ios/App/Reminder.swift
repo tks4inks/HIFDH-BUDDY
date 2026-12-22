@@ -10,13 +10,16 @@ enum Reminder {
     private static let id = UUID(uuidString: "5AF4A000-0000-4000-8000-000000000001")!
     private static let activity = DeviceActivityName("safha.daily")
 
+    /// iOS needs a lock window of at least 15 minutes before the day ends.
+    static let latest = 23 * 60 + 40
+
     static func refresh() async {
         Lock.sync()
         window()
         await alarm()
     }
 
-    /// The lock runs from the alarm to the end of the day. iOS needs a window of at least 15 minutes.
+    /// The lock runs from the alarm to the end of the day.
     private static func window() {
         let center = DeviceActivityCenter()
         let c = Shared.commitment.settled(Day.name(Date()))
@@ -27,11 +30,10 @@ enum Reminder {
         if let n = c.next, n.enabled { minutes.insert(n.minute) }
         center.stopMonitoring()
         for m in minutes {
-            let start = min(m, 23 * 60 + 40)
             try? center.startMonitoring(
                 DeviceActivityName("\(activity.rawValue).\(m)"),
                 during: DeviceActivitySchedule(
-                    intervalStart: DateComponents(hour: start / 60, minute: start % 60),
+                    intervalStart: DateComponents(hour: m / 60, minute: m % 60),
                     intervalEnd: DateComponents(hour: 23, minute: 59),
                     repeats: true
                 )
@@ -46,7 +48,11 @@ enum Reminder {
             try? AlarmManager.shared.cancel(id: id)
             guard let at, AlarmManager.shared.authorizationState == .authorized else { return }
             let minute = Day.minute(at)
-            let days: [Locale.Weekday] = [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday]
+            // Rings weekly on every day, so it goes on even if the app is not opened for a while.
+            // Today is left out once today's practice is done.
+            let week: [Locale.Weekday] = [.sunday, .monday, .tuesday, .wednesday, .thursday, .friday, .saturday]
+            let today = Calendar(identifier: .gregorian).component(.weekday, from: Date()) - 1
+            let days = week.enumerated().filter { $0.offset != today || Shared.practice.date != Day.name(Date()) || !Shared.practice.met }.map(\.element)
             let alert = AlarmPresentation.Alert(
                 title: "Time for your two pages",
                 stopButton: AlarmButton(text: "Stop", textColor: .white, systemImageName: "stop.circle"),
@@ -54,7 +60,6 @@ enum Reminder {
                 secondaryButtonBehavior: .custom
             )
             let look = AlarmAttributes<Nothing>(presentation: AlarmPresentation(alert: alert), tintColor: Color(red: 0.04, green: 0.42, blue: 0.59))
-            // Weekly on every day, so it keeps ringing even if the app is not opened for a while.
             let schedule = Alarm.Schedule.relative(.init(time: .init(hour: minute / 60, minute: minute % 60), repeats: .weekly(days)))
             _ = try? await AlarmManager.shared.schedule(
                 id: id, configuration: .alarm(schedule: schedule, attributes: look, secondaryIntent: OpenApp())
