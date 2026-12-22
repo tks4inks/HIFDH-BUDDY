@@ -97,6 +97,21 @@ class LockOnPhoneTest {
         assertEquals("nothing is covered any more", "com.android.settings", phone.currentPackageName)
     }
 
+    @Test fun revisingIsCountedByThePagesAndReachesTheLock() {
+        assumeTrue(!Owner.active(app))
+        app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertNotNull("the pages load", phone.wait(Until.findObject(By.textContains("flashcards")), 40_000))
+        store.practice = Practice()
+        js(current(), "location.hash='#/q/b/1'")
+        waitFor("practice time", 45_000) {
+            phone.swipe(phone.displayWidth / 2, phone.displayHeight * 2 / 3, phone.displayWidth / 2, phone.displayHeight / 2, 20)
+            SystemClock.sleep(1000)
+            store.practice.date == today && store.practice.seconds >= 5
+        }
+        assertTrue(store.practice.goalSeconds >= 60)
+        shot("quiz")
+    }
+
     @Test fun alarmLocksThePhoneByItself() {
         assumeTrue(!Owner.active(app))
         val at = LocalDateTime.now().plusMinutes(if (LocalDateTime.now().second > 45) 2 else 1)

@@ -15,5 +15,6 @@ run || ok=1
 adb shell dpm set-device-owner $P/.Owner
 run || ok=1
 adb pull /sdcard/Android/data/$P/files shots || true
+ls -R shots
 adb logcat -d -s SafhaLock AndroidRuntime > lock-log.txt
 exit $ok

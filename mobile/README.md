@@ -37,7 +37,7 @@ To undo it, turn off the daily lock, wait until the next day, open the lock sett
 
 ## Build
 
-GitHub builds and tests both apps on each push (`.github/workflows/mobile.yml`). The Android test app is under the run's artifacts as `android-test-app`.
+GitHub builds and tests both apps on each push (`.github/workflows/mobile.yml`). The Android test app is under the run's artifacts as `android-test-app`. Running the workflow by hand also puts it in a draft release. Each test app is signed with a throwaway key, so remove the old one before installing a new one.
 
 - Android: `cd mobile/android && ./gradlew assembleDebug`. `./test-lock.sh` runs the lock on a connected test phone or emulator.
 - Android release: set `SAFHA_KEYSTORE`, `SAFHA_KEYSTORE_PASSWORD`, `SAFHA_KEY_ALIAS` and `SAFHA_KEY_PASSWORD`, then `./gradlew bundleRelease`. Never commit the key.

@@ -62,3 +62,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-screen, path: mobile/ios/ios.png }
+  # Started by hand, or by [test app] in a commit message: puts the test app and the pictures in a draft release that only the repository's owner sees.
+  draft:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test app]')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          mv out/app-debug.apk out/safha-recall-test.apk
+          gh release create "phone-test-${{ github.run_number }}" --draft --prerelease --target "${{ github.sha }}" \
+            --title "Android test app ${{ github.run_number }}" --notes "For testing only. Not signed for release." $(find out -type f \( -name '*.apk' -o -name '*.png' \))

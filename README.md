@@ -6,6 +6,36 @@ Daily Quran revision for huffadh, two facing mushaf pages at a time.
 
 It covers the whole Quran, pages 1 to 604: 302 two-page batches, 60 ten-page piles, 30 juz piles, 87,504 flashcards and about 281,000 possible quiz questions. Each two pages also list words to know, Ibn Kathir's sections and the ayahs that have a report on why they were revealed.
 
+## Accounts, leaderboards and streaks
+
+People can practise without an account. With one (Google or any email address) their streak, goal and card progress follow them to every device, and they appear on the leaderboards: everyone, their country, and private groups joined by link or code.
+
+### Turn it on
+
+This needs a deploy from this repository on one of Netlify's credit-based plans (every new Netlify account has one). The zip has no accounts.
+
+1. Deploy. Netlify creates the database and its tables by itself from `netlify/database/migrations`.
+2. In your Netlify project open **Identity** and select **Enable Identity**.
+3. Under **Identity > Registration > External providers**, select **Add provider**, then Google. The default setting works at once, but Google then names "Netlify Identity" on its sign-in screen. To show your own name, enter your own Google client ID and secret there.
+4. Leave registration on **Open**, and leave email confirmation on. Without confirmation anyone could register with your address and get the email list.
+5. Under **Project configuration > Environment variables**, add `ADMIN_EMAILS` with your own email address (several with commas), then redeploy.
+
+Sign in with that address and the **You** page shows **Download the email list** (CSV, with who agreed to receive email) and lets you remove names from the public leaderboards. All accounts are also listed in Netlify under **Identity > Users**.
+
+Set `DATABASE_URL` to use another Postgres instead of Netlify Database. Apply the migration there yourself.
+
+### Rules
+
+`site/rules.js` holds them for app and server. A day gives 10 points a minute up to 30 minutes, 1 for a card and 3 for a right answer up to 200, and 50 for meeting the goal. A streak counts days on which the goal was met; every seven earn a rest day (two at most) that covers a missed day. Weeks start on Monday, UTC. Time counts only while a page, card or quiz is open and in use. The server caps what a device can report, but practice is measured on the person's own device, so someone determined could still cheat.
+
+### For the phone app
+
+`site/practice.js` keeps `window.safhaPractice` (`{date, seconds, goalSeconds, met}`) up to date and fires `safha:practice` with the same object. A lower goal starts the next day. Set `window.safhaConfig = {api, openUrl}` before `app.js` loads to sign in through the phone's browser.
+
+### Tests
+
+`npm test` checks the rules. With `TEST_DATABASE_URL` set to an empty Postgres that may be wiped, it also tests the server.
+
 ## Quiz
 
 Topics: recite, pages, meaning, uncommon words, grammar, tajwid, verse length, tafsir and story. Answer by choosing, speaking or typing, in Arabic or English. Speech to text is the browser's own (Chrome, Edge, Safari, Samsung Internet; Firefox has it off by default), and `site/speech.js` compares it with the answer as you speak. It checks words, not pronunciation.
@@ -25,9 +55,9 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 
 ## What is where
 
-- `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
+- `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `accounts.js` sign-in, leaderboards and the You page, `practice.js` practice time and streak, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
 - `mobile/` the Android and iPhone apps, with the daily alarm and phone lock. See [mobile/README.md](mobile/README.md). `site/native.js` links the pages to them and does nothing in a browser.
-- `netlify/functions/check.mjs` the optional AI check.
+- `netlify/functions/check.mjs` the optional AI check. `app.mjs` and `netlify/lib/api.mjs` the accounts server.
 - `content/` theme stories. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once. `piles.txt` holds the hizb and juz summaries.
 - `tools/` the scripts that made `site/data` from the source PDFs. Their input paths point at temporary folders, so set those before running them.
 
