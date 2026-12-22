@@ -1,5 +1,5 @@
 // App files: network first, so a new deploy shows at once. Page photos and fonts: cache first.
-const C='safha-6';
+const C='safha-7';
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{

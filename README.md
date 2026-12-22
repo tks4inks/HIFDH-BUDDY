@@ -4,6 +4,14 @@ Daily Quran revision for huffadh, two facing mushaf pages at a time.
 
 It covers the whole Quran, pages 1 to 604: 302 two-page batches, 60 ten-page piles, 30 juz piles, 87,504 flashcards and about 281,000 possible quiz questions. Each two pages also list words to know, Ibn Kathir's sections and the ayahs that have a report on why they were revealed.
 
+## The daily path
+
+A first visit asks two things, where someone is revising and how long each day, then opens the first step. Today splits the daily goal into steps of about five minutes: recite the covered pages, recall with flashcards, understand the story, test yourself (`site/steps.js`). A step ends at the first natural stop after its time. It can be finished early or left and picked up again. The Recall step serves due cards first, including those of older pages, then new ones with the kinds taking turns. Every full deck, quiz, page and pile stays open at any time, and all practice counts.
+
+Meeting the daily goal is the one finish line. It marks today's pages as revised if they were opened that day, and the next day moves on. Pages chosen after the goal was met wait for the next day.
+
+Card kinds, quiz topics and the way of answering are behind an Options button, which remembers the last choice outside the steps.
+
 ## Accounts, leaderboards and streaks
 
 People can practise without an account. With one (Google or any email address) their streak, goal and card progress follow them to every device, and they appear on the leaderboards: everyone, their country, and private groups joined by link or code.
@@ -61,7 +69,7 @@ The app is a static site with no build step. Netlify publishes the `site` folder
 
 ## What is where
 
-- `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `accounts.js` sign-in, leaderboards and the You page, `practice.js` practice time and streak, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
+- `site/` the app. `cards.js` makes the flashcards and quizzes, `speech.js` listens and compares, `app.js` the screens, `steps.js` the daily path, `accounts.js` sign-in, leaderboards and the You page, `practice.js` practice time and streak, `pages/` the mushaf photos, `data/` the text and the position of each ayah on its page.
 - `mobile/` the Android and iPhone apps, with the daily alarm and phone lock. See [mobile/README.md](mobile/README.md). `site/native.js` links the pages to them and does nothing in a browser.
 - `netlify/functions/check.mjs` the optional AI check. `app.mjs` and `netlify/lib/api.mjs` the accounts server.
 - `content/` the page stories. `prose-*.txt` is the flowing telling people read. `stories-*.txt` holds a short line for the same ayahs, used by the flashcards and quiz. Edit these, then rebuild. Each story's ranges must cover every ayah of its two pages once, and both files must use the same ranges. `piles.txt` holds the hizb and juz summaries.
