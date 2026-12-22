@@ -15,7 +15,7 @@ People can practise without an account. With one (Google or any email address) t
 This needs a deploy from this repository on one of Netlify's credit-based plans (every new Netlify account has one). The zip has no accounts.
 
 1. Deploy. Netlify creates the database and its tables by itself from `netlify/database/migrations`.
-2. In your Netlify project open **Identity** and select **Enable Identity**.
+2. Open `https://app.netlify.com/projects/YOUR-PROJECT-NAME/identity` and select **Enable Identity**. In the menus it is **Identity**, which some accounts show under **Project configuration**.
 3. Under **Identity > Registration > External providers**, select **Add provider**, then Google. The default setting works at once, but Google then names "Netlify Identity" on its sign-in screen. To show your own name, enter your own Google client ID and secret there.
 4. Leave registration on **Open**, and leave email confirmation on. Without confirmation anyone could register with your address and get the email list.
 5. Under **Project configuration > Environment variables**, add `ADMIN_EMAILS` with your own email address (several with commas), then redeploy.
