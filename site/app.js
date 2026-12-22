@@ -1,9 +1,12 @@
-import {deck,quiz,KINDS} from './cards.js';
+import {deck,quiz,KINDS,TOPICS} from './cards.js';
+import {recite,number,meaning,choose,words,listen,canListen} from './speech.js';
 const $=(s,r=document)=>r.querySelector(s),main=$('#main'),dk=$('#deck'),ay=$('#ayah');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let IX,cache={};
 const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
 const load=b=>cache[b]??=get(`data/b/${b}.json`).catch(e=>{delete cache[b];throw e});
+/* word meanings, grammar and tajwid for some batches, merged */
+const wcache={},loadWords=async bs=>{const l=await Promise.all(bs.map(b=>wcache[b]??=get(`data/w/${b}.json`).catch(e=>{delete wcache[b];throw e})));return Object.assign({tf:Object.fromEntries(bs.map((b,i)=>[b,l[i].tf]))},...l.map(x=>x.v))};
 
 /* ---------- progress, kept on this device ---------- */
 const KEY='safha.v1',DAY=864e5,GAP=[0,1,3,7,14,30];
@@ -45,7 +48,7 @@ const tile=b=>{const x=B(b),s=stat(b);return`<li><a class="tile ${s.n?'has':''}"
 /* ---------- views ---------- */
 function planNow(){const p=st.plan;if(p.done&&p.done<today()){const i=IX.batches.findIndex(x=>x.b==p.b);p.b=(IX.batches[i+1]||IX.batches[0]).b;p.done=null;save()}if(!B(p.b))p.b=1;return p}
 async function home(){
-  const p=planNow(),x=B(p.b),d=await load(p.b),n=deck(d).length,sk=streak();
+  const p=planNow(),x=B(p.b),[d,wd]=await Promise.all([load(p.b),loadWords([p.b])]),n=deck(d,wd).length,sk=streak();
   const due=IX.batches.map(q=>[q.b,stat(q.b).due]).filter(q=>q[1]&&q[0]!=p.b).sort((a,b)=>b[1]-a[1]).slice(0,8);
   main.innerHTML=`<section class="today"><div class="stack"><p class="meta">${p.done?"Today's pages are done. Alhamdulillah.":"Today's two pages"}${sk>1?` · ${sk} days in a row`:''}</p>
   <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(d.story[0][1])}</p>
@@ -74,7 +77,7 @@ async function pile(kind,n){
 }
 let mode='read';
 async function study(b){
-  const d=await load(b),i=IX.batches.findIndex(x=>x.b==b),pv=IX.batches[i-1],nx=IX.batches[i+1],n=deck(d).length,h=pileOf(b);
+  const [d,wd]=await Promise.all([load(b),loadWords([b])]),i=IX.batches.findIndex(x=>x.b==b),pv=IX.batches[i-1],nx=IX.batches[i+1],n=deck(d,wd).length,h=pileOf(b);
   const su=[...new Set(d.pages.flatMap(p=>p.v.map(v=>+v.k.split(':')[0])))].map(s=>IX.surahs[s-1].en).join(', ');
   main.innerHTML=`<div class="study"><p class="meta">${esc(su)} · <a href="#/h/${h.n}">${esc(h.t)}</a></p><h1>Pages ${2*b-1} and ${2*b}: ${esc(d.t)}</h1>
   <div class="bar"><div class="seg" role="group" aria-label="Page view">${[['read','Read'],['first','First word'],['cover','Covered']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${mode==m[0]}">${m[1]}</button>`).join('')}</div>
@@ -116,7 +119,7 @@ async function tafsir(btn){
 /* ---------- flashcards ---------- */
 let D;
 async function openDeck(bs){
-  const ds=await Promise.all(bs.map(load)),all=ds.flatMap(d=>deck(d).map(c=>({...c,d}))),t=today();
+  const [ds,wd]=await Promise.all([Promise.all(bs.map(load)),loadWords(bs)]),all=ds.flatMap(d=>deck(d,wd).map(c=>({...c,d}))),t=today();
   // due first, then unseen, then the rest
   const rank=c=>{const s=st.cards[c.id];return s?(s[1]<=t?0:2):1};
   D={all,rank,kind:'all',i:0,open:false,done:0,bs};pick('all');dk.showModal();
@@ -136,22 +139,92 @@ function draw(){
 function answer(g){const c=D.list[D.i];grade(c.id,g);D.done++;if(g==0&&!c.again)D.list.splice(Math.min(D.i+6,D.list.length),0,{...c,again:1});D.i++;D.open=false;draw()}
 
 /* ---------- quiz ---------- */
-let Q;
+let Q,mic=null,ai=false;
+fetch('/api/check').then(r=>r.ok?r.json():null).then(j=>{ai=!!j?.on}).catch(()=>{});
+const hush=()=>{mic?.drop();mic=null};
+const speaking=()=>st.how=='say';
 async function startQuiz(kind,n){
   let bs,name,back=`#/${kind}/${n}`;
-  if(kind=='b'){bs=[+n];name=`Pages ${pp(+n)}`}else{const j=kind=='j'?IX.piles.find(x=>x.n==n):null,h=j?null:IX.piles.flatMap(x=>x.h).find(x=>x.n==n);if(!j&&!h)return piles();bs=j?j.h.flatMap(x=>x.b):h.b;name=j?`Juz ${n}, ${range(bs)}`:`${range(bs).replace('p','P')}`}
-  const ds=await Promise.all(bs.map(load));Q={qs:quiz(ds,kind=='b'?10:kind=='h'?20:30),i:0,ok:0,miss:[],name,back,hash:location.hash};qdraw();
+  if(kind=='b'){if(!B(+n))return piles();bs=[+n];name=`Pages ${pp(+n)}`}else{const j=kind=='j'?IX.piles.find(x=>x.n==n):null,h=j?null:IX.piles.flatMap(x=>x.h).find(x=>x.n==n);if(!j&&!h)return piles();bs=j?j.h.flatMap(x=>x.b):h.b;name=j?`Juz ${n}, ${range(bs)}`:`${range(bs).replace('p','P')}`}
+  const [ds,wd]=await Promise.all([Promise.all(bs.map(load)),loadWords(bs)]);
+  Q={ds,wd,n:kind=='b'?10:kind=='h'?20:30,name,back,topic:Q?.back==back?Q.topic:'all'};deal();
 }
-function qdraw(pickd){
-  const q=Q.qs[Q.i];
-  if(!q){main.innerHTML=`<div class="quiz stack"><p class="meta">${esc(Q.name)}</p><h1>${Q.ok} of ${Q.qs.length} right</h1>${Q.miss.length?`<h2>Look at these again</h2><ul class="list">${Q.miss.map(m=>`<li><b>${esc(m.q)}</b>${m.ar?`<p class="ar" dir="rtl" lang="ar">${m.ar}</p>`:''}<p ${m.rtl?'class="ar" dir="rtl" lang="ar"':''}>${m.rtl?m.o[m.r]:esc(m.o[m.r])}</p><a href="#/b/${m.d.b}">Open pages ${pp(m.d.b)}</a></li>`).join('')}</ul>`:'<p class="lead">Nothing missed.</p>'}<div class="row"><button class="pri" data-again>New questions</button><a class="btn" href="${Q.back}">Back to the pages</a></div></div>`;return}
-  const dn=pickd!=null;
-  main.innerHTML=`<div class="quiz"><p class="meta">${esc(Q.name)} · Question ${Q.i+1} of ${Q.qs.length}</p><progress max="${Q.qs.length}" value="${Q.i+dn}" aria-label="Progress"></progress>
+function deal(topic=Q.topic){hush();const {qs,size}=quiz(Q.ds,Q.n,{wd:Q.wd,topic,speak:speaking()});Object.assign(Q,{qs,size,topic,i:0,ok:0,miss:[]});fresh();qdraw()}
+const fresh=()=>{Q.said='';Q.err='';Q.choices=false;Q.res=null;Q.pick=null;Q.auto=null;const q=Q.qs[Q.i];Q.lang=q?.say?.m=='ar'?'ar':q?.say?.m=='en'?'en':Q.lang||'en'};
+/* Compares what was said or typed so far with the answer. */
+function check(q,said){
+  const m=q.say?.m;
+  if(m=='ar'){const r=recite(q.say.t,said);return{m,...r,right:r.score>=.85&&r.extra<=Math.max(2,r.all*.3)}}
+  if(m=='num'){const n=number(said);return{m,n,right:n===q.say.t}}
+  if(m=='en'&&Q.lang=='en'){const r=meaning(q.say.t,said);return{m,...r,right:r.score>=(q.say.loose?.35:.5)}}
+  if(m=='en')return{m,other:1,right:false,score:0};
+  const i=choose(q.o,said);return{m:'pick',i,right:i===q.r};
+}
+function live(q,r){
+  if(r.m=='ar')return `<p class="ar track" dir="rtl" lang="ar">${r.ws.map(w=>w.s=='wait'?`<span class="wait-w" aria-label="not said yet">${'ـ'.repeat(3)}</span>`:`<span class="${w.s=='ok'?'got':'gap'}">${w.s=='ok'?w.w:'ـــ'}</span>`).join(' ')}</p><p class="note">${r.hit} of ${r.all} words matched${r.extra?`, ${r.extra} extra`:''}</p>`;
+  if(r.m=='num')return `<p class="note">${r.n==null?'Say or type a number.':`Heard: <b>${r.n}</b>`}</p>`;
+  if(r.m=='en')return `<p class="note">${r.other?ai?'The AI compares an Arabic explanation when you press Check.':'Press Check, then judge your Arabic explanation against the meaning shown.':Q.said?`${r.hit} of ${r.all} key words of the translation so far`:'Say the meaning in your own words.'}</p>`;
+  return `<p class="note">${r.i==null?'Say a letter, or the words of a choice.':`Heard choice <b>${'ABCD'[r.i]}</b>`}</p>`;
+}
+function result(q){
+  const r=Q.res;let h='';
+  if(r.m=='ar')h=`<p class="ar track" dir="rtl" lang="ar">${r.ws.map(w=>`<span class="${w.s=='ok'?'got':'missed'}">${w.w}</span>`).join(' ')}</p><p class="note">${r.hit} of ${r.all} words matched.${r.hit<r.all?' The underlined words were not heard.':''}</p>`;
+  else if(r.m=='en')h=`<p class="lead track">${r.ws.map(w=>`<span class="${w.s=='ok'?'got':''}">${esc(w.w)}</span>`).join(' ')}</p>${r.other?'':`<p class="note">You said ${r.hit} of ${r.all} key words.</p>`}`;
+  else if(r.m=='num')h=`<p class="big">${q.say.t}</p>`;
+  if(r.ai)h+=`<p class="aibox"><b>AI check:</b> ${esc(r.ai)}</p>`;
+  return h;
+}
+const micIcon='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4Zm7-4a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21a1 1 0 1 0 2 0v-3.08A7 7 0 0 0 19 11Z"/></svg>';
+function sayBox(q,dn){
+  if(dn)return Q.said?`<div class="saybox"><p class="note">Your answer</p><p ${/[\u0621-\u064a]/.test(Q.said)?'class="ar said" dir="rtl" lang="ar"':'class="lead"'}>${esc(Q.said)}</p></div>`:'';
+  const m=q.say?.m,ar=Q.lang=='ar';
+  return `<div class="saybox"><div class="row between"><label for="said"><b>Your answer</b></label>${m=='ar'?'<span class="note">Arabic</span>':`<div class="seg small" role="group" aria-label="Language you speak"><button data-lang="ar" aria-pressed="${ar}">Arabic</button><button data-lang="en" aria-pressed="${!ar}">English</button></div>`}</div>
+  <textarea id="said" rows="3" ${ar?'dir="rtl" lang="ar"':'lang="en"'} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${canListen?'Speak, or type here':'Type here, or use the microphone on your keyboard'}">${esc(Q.said)}</textarea>
+  <div class="row">${canListen?`<button class="mic ${mic?'on':''}" data-mic aria-pressed="${!!mic}">${micIcon}<span>${mic?'Stop':m=='ar'?'Recite':'Speak'}</span></button>`:''}<button class="pri" data-check>Check</button>${m?`<button class="quiet" data-choices>Show choices</button>`:''}</div>
+  ${Q.err?`<p class="note" role="alert">${esc(Q.err)}</p>`:canListen?'':'<p class="note">This browser cannot turn speech into text. Chrome, Edge and Safari usually can.</p>'}
+  <div id="live">${live(q,check(q,Q.said))}</div></div>`;
+}
+function qdraw(){
+  const q=Q.qs[Q.i],say=speaking();
+  const bar=`<div class="qbar"><div class="kinds" role="group" aria-label="Question topic"><button data-topic="all" aria-pressed="${Q.topic=='all'}">All ${Q.size.all.toLocaleString('en')}</button>${Object.entries(TOPICS).filter(([k])=>Q.size[k]).map(([k,l])=>`<button data-topic="${k}" aria-pressed="${Q.topic==k}">${l} ${Q.size[k].toLocaleString('en')}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="How you answer"><button data-how="pick" aria-pressed="${!say}">Choose</button><button data-how="say" aria-pressed="${say}">Speak or type</button></div></div>`;
+  if(!q){hush();main.innerHTML=`<div class="quiz stack">${bar}<p class="meta">${esc(Q.name)}</p><h1>${Q.ok} of ${Q.qs.length} right</h1>${Q.miss.length?`<h2>Look at these again</h2><ul class="list">${Q.miss.map(m=>{const full=m.say?.m=='ar'&&m.say.t;return`<li><b>${esc(m.q)}</b>${m.ar?`<p class="ar" dir="rtl" lang="ar">${m.ar}</p>`:''}${m.en?`<p>${esc(m.en)}</p>`:''}<p ${m.rtl?'class="ar" dir="rtl" lang="ar"':''}>${full||(m.rtl?m.o[m.r]:esc(m.o[m.r]))}</p><a href="#/b/${m.d.b}">Open pages ${pp(m.d.b)}</a></li>`}).join('')}</ul>`:'<p class="lead">Nothing missed.</p>'}<div class="row"><button class="pri" data-again>New questions</button><a class="btn" href="${Q.back}">Back to the pages</a></div></div>`;return}
+  const dn=!!Q.res,right=Q.res?.right,few=q.o.length<3,opts=!few&&(!say||Q.choices||dn||!q.say);
+  const seenOpts=!say||Q.choices||!q.say,letters=say&&!dn;
+  const sc=$('.qbar .kinds')?.scrollLeft||0;
+  main.innerHTML=`<div class="quiz">${bar}<p class="meta">${esc(Q.name)} · Question ${Q.i+1} of ${Q.qs.length} · ${TOPICS[q.topic]}</p><progress max="${Q.qs.length}" value="${Q.i+dn}" aria-label="Progress"></progress>
   <div class="q ${dn?'done':''}"><div><h2>${esc(q.q)}</h2>${q.ar?`<p class="ar" dir="rtl" lang="ar">${q.ar}</p>`:''}${q.en?`<p class="lead" style="margin-top:.6rem">${esc(q.en)}</p>`:''}
-  <div class="opts">${q.o.map((o,i)=>`<button class="opt ${dn?i==q.r?'right':i==pickd?'wrong':'':''}" ${dn?'disabled':''} ${q.rtl?'dir="rtl" lang="ar"':''} data-o="${i}">${q.rtl?o:esc(o)}</button>`).join('')}</div>
-  <div aria-live="polite" class="stack" style="margin-top:1.2rem">${dn?`<p><b>${pickd==q.r?'Correct.':'Not this one.'}</b> ${esc(q.why)}</p>${strip(q.d,q.cue)}<div><button class="pri" data-next>${Q.i+1<Q.qs.length?'Next question':'See result'}</button></div>`:''}</div></div>${cuePage(q.d,dn?q.cue:{p:q.cue.p,...(q.hide?{p:q.cue.p}:{ask:q.cue.ask})},dn)}</div></div>`;
+  ${opts&&(!dn||seenOpts)?`<div class="opts">${q.o.map((o,i)=>`<button class="opt ${dn?i==q.r?'right':i==Q.pick?'wrong':'':''}" ${dn?'disabled':''} ${q.rtl?'dir="rtl" lang="ar"':''} data-o="${i}">${letters?`<b class="ltr">${'ABCD'[i]}</b>`:''}<span>${q.rtl?o:esc(o)}</span></button>`).join('')}</div>`:''}
+  ${say?sayBox(q,dn):''}
+  <div aria-live="polite" class="stack" style="margin-top:1.2rem">${dn?`<p><b>${right?'Correct.':say&&Q.said?'Not matched yet.':'Not this one.'}</b> ${esc(q.why)}</p>${say&&q.say?result(q):''}${Q.wait?'<p class="note">Asking the AI to compare the meaning…</p>':''}${strip(q.d,q.cue)}<div class="row"><button class="pri" data-next>${Q.i+1<Q.qs.length?'Next question':'See result'}</button>${!right&&say&&Q.said?'<button data-mine>I had it right</button><button data-retake>Try again</button>':''}</div>`:''}</div></div>${cuePage(q.d,dn?q.cue:{p:q.cue.p,...(q.hide?{p:q.cue.p}:{ask:q.cue.ask})},dn)}</div></div>`;
+  $('.qbar .kinds').scrollLeft=sc;
   if(q.hide&&!dn)$('.q .pg').style.visibility='hidden';
   if(dn)$('[data-next]').focus({preventScroll:true});
+}
+/* Writes what was heard into the box and compares it at once. */
+function heard(t){
+  if(!Q||Q.res)return;Q.said=t;const q=Q.qs[Q.i],bx=$('#said');if(!bx)return;if(bx.value!=t){bx.value=t;bx.scrollTop=bx.scrollHeight}
+  const r=check(q,t);$('#live').innerHTML=live(q,r);
+  clearTimeout(Q.auto);
+  // A full recitation is accepted by itself once the last word is heard.
+  if(mic&&r.m=='ar'&&r.right&&r.at==r.all)Q.auto=setTimeout(()=>{if(Q&&!Q.res&&Q.qs[Q.i]==q)settle(r)},900);
+}
+function settle(r,pick=null){
+  const q=Q.qs[Q.i];clearTimeout(Q.auto);hush();Q.res=r;Q.pick=pick;
+  if(r.right)Q.ok++;else Q.miss.push(q);
+  st.days[today()]=(st.days[today()]||0)+1;save();
+  const ask=ai&&!r.right&&r.m=='en'&&Q.said.trim();Q.wait=!!ask;qdraw();if(ask)askAI(q,r);
+}
+const overturn=q=>{if(Q.res.right)return;Q.res.right=true;Q.ok++;const i=Q.miss.lastIndexOf(q);if(i>=0)Q.miss.splice(i,1)};
+async function askAI(q,r){
+  let j=null;try{const x=await fetch('/api/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q.q,ayah:(q.ar||q.en||'').replace(/<[^>]+>/g,'').slice(0,1500),expected:q.say.t.slice(0,1500),said:Q.said.slice(0,1200)})});if(x.ok)j=await x.json()}catch{}
+  if(!Q||Q.res!==r)return;Q.wait=false;
+  r.ai=j?j.note:'The AI check did not answer. Judge this one yourself.';if(j?.verdict=='right')overturn(q);qdraw();
+}
+function toggleMic(){
+  const q=Q.qs[Q.i];if(mic){mic.stop();return}
+  Q.err='';const lang=q.say?.m=='ar'||Q.lang=='ar'?'ar-SA':'en-US';
+  mic=listen({lang,before:$('#said')?.value||'',onText:heard,onEnd:m=>{mic=null;if(!Q||Q.res)return;if(m)Q.err=m;qdraw()}});qdraw();
 }
 
 /* ---------- method ---------- */
@@ -164,11 +237,18 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <h2>Look-alike ayahs</h2><p>Scholars have written guides to similarly worded ayahs since early times, among them al-Kisa'i's <i>Mutashabih al-Qur'an</i> and al-Kirmani's <i>al-Burhan</i>. This app compares every ayah in the sample with the whole Qur'an by wording and shows the closest matches. A computer made that list, so your teacher's list comes first.</p>
 <h2>How pages match the juz</h2><p>Ten- and twenty-page piles start at pages 1, 21, 41 and so on. In your mushaf juz 2 begins on page 22, juz 3 on page 42, and the others are close by. Pages 101 and 102 are included because juz 5 ends on page 101. The last pile runs to page 604.</p>
 <h2>When cards return</h2><p>A missed card comes back a few cards later and stays due today. A solid one returns after 1, 3, 7, 14 and then 30 days. Progress is saved in this browser only, so another phone or computer starts fresh.</p>
+<h2>Answering by voice</h2><p>In the quiz, pick “Speak or type”. Recite or answer aloud and your words appear in the box while the app compares them with the answer. Recitation is matched word by word. An English meaning is matched on its key words, so if you said it well in other words, press “I had it right”.</p>
+<p>The browser does the listening. Chrome, Edge, Safari and Samsung Internet usually support it, and most of them send the sound to their own speech service. This app does not record or store it. If your browser cannot listen, use the microphone on your phone's keyboard, or type.</p>
+<p>Speech to text can tell which words you said. It cannot hear whether your makhraj, madd or ghunnah was right, and it may miss a wrong vowel. Your teacher's ear is still the test.</p>
+<h2>Words, grammar and tajwid</h2><p>Uncommon words are the ones <i>al-Muyassar fi Gharib al-Qur'an</i> explains, plus words whose root comes twenty times or fewer in the Quran. Roots, word types and cases come from the Quranic Arabic Corpus. Tajwid rules were found by a computer applying a published rule set for Hafs from 'Asim to every ayah here. Rules that need a stop are marked as such.</p>
 <h2>Sources</h2><ul>
 <li>Page photos and page numbers: the Madinah mushaf file supplied for this project (King Fahd Complex).</li>
 <li>Translation by Abdullah Yusuf Ali, and the transliteration, from the supplied Quran411 file.</li>
 <li>Tafsir: Ibn Kathir, abridged English edition. Section titles are used in the cards, and the full text opens from an <a href="https://github.com/spa5k/tafsir_api">online copy</a>.</li>
 <li>Arabic text on the cards: <a href="https://github.com/quran-ws/quran-text">quran-text</a> (CC BY 4.0), in the King Fahd Complex Hafs font.</li>
+<li>Uncommon words: <i>al-Muyassar fi Gharib al-Qur'an</i>, from the same online copy. English under each word: <a href="https://www.npmjs.com/package/@kmaslesa/holy-quran-word-by-word-full-data">word by word data</a>.</li>
+<li>Grammar: the <a href="http://corpus.quran.com">Quranic Arabic Corpus</a> by Kais Dukes (version 0.4), in the <a href="https://github.com/mustafa0x/quran-morphology">corrected Arabic edition</a>.</li>
+<li>Tajwid: <a href="https://github.com/quran-ws/quran-tajweed">quran-tajweed</a> rules (CC BY 4.0), adapted: stored by word, and يا أيها counted as munfasil only.</li>
 <li>Reading: <a href="https://islamansiklopedisi.org.tr/mushaf">Mushaf, TDV İslâm Ansiklopedisi</a>; <a href="https://islamqa.info/en/answers/109885/the-division-of-the-quran-into-parts-and-portions">The division of the Qur'an into parts</a>, which cites Abu Dawud 1393 and Majmu' al-Fatawa 13/409–416; <a href="https://dergipark.org.tr/en/pub/amailad/article/1840176">a study of verbal similarities in memorizing</a>.</li></ul>
 <p>The theme stories are short retellings written for this app. They are a memory aid, not a tafsir. Please have a teacher check them before you share the app widely.</p></article>`}
 
@@ -198,9 +278,17 @@ document.addEventListener('click',e=>{
   else if(d.kind)pick(d.kind);
   else if('flip'in d){D.open=true;draw()}
   else if(d.g)answer(+d.g);
-  else if(d.o!=null){const q=Q.qs[Q.i];if(+d.o==q.r)Q.ok++;else Q.miss.push(q);st.days[today()]=(st.days[today()]||0)+1;save();qdraw(+d.o)}
-  else if('next'in d){Q.i++;qdraw();scrollTo(0,0)}
-  else if('again'in d)route();
+  else if(d.o!=null)settle({m:'pick',right:+d.o==Q.qs[Q.i].r},+d.o);
+  else if('next'in d){Q.i++;fresh();qdraw();scrollTo(0,0)}
+  else if('again'in d){deal();scrollTo(0,0)}
+  else if(d.topic)deal(d.topic);
+  else if(d.how){if(d.how!=(st.how||'pick')){st.how=d.how;save();deal()}}
+  else if(d.lang){Q.lang=d.lang;hush();qdraw()}
+  else if('mic'in d)toggleMic();
+  else if('choices'in d){hush();Q.choices=true;qdraw()}
+  else if('check'in d){if(!Q.said.trim()){$('#said').focus();return}const r=check(Q.qs[Q.i],Q.said);if(r.m=='pick'&&r.i==null){$('#live').innerHTML='<p class="note" role="alert">That did not match one choice. Say its letter, or tap it.</p>';return}settle(r,r.i??null)}
+  else if('mine'in d){overturn(Q.qs[Q.i]);qdraw()}
+  else if('retake'in d){const q=Q.qs[Q.i],i=Q.miss.lastIndexOf(q);if(i>=0)Q.miss.splice(i,1);fresh();qdraw()}
 });
 const alertLine=m=>main.insertAdjacentHTML('afterbegin',`<p role="alert">${esc(m)}</p>`);
 dk.addEventListener('keydown',e=>{if(!D||!D.list[D.i])return;if(D.open&&/^[123]$/.test(e.key)){e.preventDefault();answer(e.key-1)}});
@@ -211,6 +299,8 @@ function ics(){
   const f=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Safha Recall//EN','BEGIN:VEVENT',`UID:safha-daily-${Date.now()}@safha-recall`,`DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}`,`DTSTART:${s}`,'DURATION:PT20M','RRULE:FREQ=DAILY','SUMMARY:Quran revision: two pages',`DESCRIPTION:Open your two pages: ${url}`,`URL:${url}`,'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Quran revision','TRIGGER:PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([f],{type:'text/calendar'}));a.download='quran-revision.ics';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);
 }
-addEventListener('hashchange',()=>{Q=null;[dk,ay].forEach(x=>x.open&&x.close());route().then(()=>{scrollTo(0,0);main.focus({preventScroll:true})})});
+document.addEventListener('input',e=>{if(e.target.id=='said')heard(e.target.value)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic)mic.stop()});
+addEventListener('hashchange',()=>{hush();Q=null;[dk,ay].forEach(x=>x.open&&x.close());route().then(()=>{scrollTo(0,0);main.focus({preventScroll:true})})});
 get('data/index.json').then(x=>{IX=x;return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});
 if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

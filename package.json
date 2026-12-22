@@ -1,0 +1,8 @@
+{
+  "name": "safha-recall",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0"
+  }
+}
