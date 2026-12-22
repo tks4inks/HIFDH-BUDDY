@@ -7,6 +7,7 @@
 <meta name="description" content="Daily Quran revision for huffadh, two facing pages at a time: page photos, flashcards, meaning quizzes and theme stories.">
 <meta name="theme-color" content="#0b4a66">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/UthmanicHafs-v-3.0.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="app.css">
@@ -15,12 +16,14 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <a class="brand" href="#/"><img src="icon.svg" alt="" width="30" height="30"><span>Safha Recall</span></a>
-  <nav aria-label="Main"><a href="#/">Today</a><a href="#/piles">Piles</a><a href="#/method">Method</a></nav>
+  <nav aria-label="Main"><a href="#/">Today</a><a href="#/piles">Piles</a><a href="#/ranks">Ranks</a><a href="#/you">You</a><a class="wide" href="#/method">Method</a></nav>
+  <a id="chip" href="#/you"></a>
 </header>
 <main id="main" tabindex="-1"><p class="wait">Opening the mushaf…</p></main>
 <dialog id="deck" aria-label="Flashcards"></dialog>
 <dialog id="ayah" aria-label="Ayah details"></dialog>
 <noscript>This app needs JavaScript to show the page photos and cards.</noscript>
+<script src="native.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,5 +1,7 @@
 import {deck,quiz,KINDS,TOPICS} from './cards.js';
 import {recite,number,meaning,choose,words,listen,canListen} from './speech.js';
+import * as P from './practice.js';
+import * as acc from './accounts.js';
 const $=(s,r=document)=>r.querySelector(s),main=$('#main'),dk=$('#deck'),ay=$('#ayah');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let IX,cache={};
@@ -14,9 +16,8 @@ let st={cards:{},days:{},plan:{b:1,done:null},time:'06:00'};
 try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
 const today=(o=0)=>{const d=new Date(Date.now()+o*DAY);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-const grade=(id,g)=>{const b=st.cards[id]?.[0]||0,n=g==0?0:g==1?Math.max(1,b):Math.min(5,b+1);st.cards[id]=[n,today(GAP[n])];st.days[today()]=(st.days[today()]||0)+1;save()};
+const grade=(id,g)=>{const b=st.cards[id]?.[0]||0,n=g==0?0:g==1?Math.max(1,b):Math.min(5,b+1);st.cards[id]=[n,today(GAP[n]),Math.floor(Date.now()/6e4)];(st.dirty??={})[id.split('|')[0]]=1;P.count('c');st.days[today()]=(st.days[today()]||0)+1;save()};
 const stat=b=>{let n=0,due=0,s=0;const pre=b+'|',t=today();for(const k in st.cards)if(k.startsWith(pre)){n++;s+=st.cards[k][0];if(st.cards[k][1]<=t)due++}return{n,due,pct:n?Math.min(100,Math.round(s/(5*Math.max(n,40))*100)):0}};
-const streak=()=>{let n=0,o=st.days[today()]?0:-1;while(st.days[today(o-n)])n++;return n};
 
 /* ---------- pieces ---------- */
 const B=b=>IX.batches.find(x=>x.b==b),pp=b=>`${2*b-1}–${2*b}`;
@@ -48,15 +49,17 @@ const tile=b=>{const x=B(b),s=stat(b);return`<li><a class="tile ${s.n?'has':''}"
 /* ---------- views ---------- */
 function planNow(){const p=st.plan;if(p.done&&p.done<today()){const i=IX.batches.findIndex(x=>x.b==p.b);p.b=(IX.batches[i+1]||IX.batches[0]).b;p.done=null;save()}if(!B(p.b))p.b=1;return p}
 async function home(){
-  const p=planNow(),x=B(p.b),[d,wd]=await Promise.all([load(p.b),loadWords([p.b])]),n=deck(d,wd).length,sk=streak();
+  const p=planNow(),x=B(p.b),[d,wd]=await Promise.all([load(p.b),loadWords([p.b])]),n=deck(d,wd).length;
   const due=IX.batches.map(q=>[q.b,stat(q.b).due]).filter(q=>q[1]&&q[0]!=p.b).sort((a,b)=>b[1]-a[1]).slice(0,8);
-  main.innerHTML=`<section class="today"><div class="stack"><p class="meta">${p.done?"Today's pages are done. Alhamdulillah.":"Today's two pages"}${sk>1?` · ${sk} days in a row`:''}</p>
-  <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(d.story[0][1])}</p>
+  main.innerHTML=`<section class="today"><div class="stack"><p class="meta">${p.done?"Today's pages are done. Alhamdulillah.":"Today's two pages"}</p>
+  <h1>Pages ${2*p.b-1} and ${2*p.b}</h1><p class="lead">${esc(x.t)}. ${esc(opening(d))}</p>
   <div class="row"><button class="pri" data-deck="${p.b}">Start ${n} flashcards</button><a class="btn" href="#/b/${p.b}">Open the pages</a></div>
   <div class="row"><button data-done>${p.done?'Undo':'Mark today as revised'}</button><span class="row nw"><label>Move to page <input type="number" id="jump" min="1" max="604" inputmode="numeric" value="${2*p.b-1}"></label><button data-go>Go</button></span></div></div>${spread(p.b,'a')}</section>
+  ${acc.panel()}
   ${due.length?`<section class="sec"><h2>Due again</h2><p class="meta">Cards you found hard, and older pages coming back round.</p><ul class="tiles" style="margin-top:1rem">${due.map(q=>tile(q[0])).join('')}</ul></section>`:''}
   <section class="sec remind"><div><h2>Daily reminder</h2><p>Adds a repeating event to your phone or computer calendar.</p></div><div class="row"><label>Time <input type="time" id="rt" value="${esc(st.time)}"></label><button data-ics>Add to calendar</button></div></section>
   <section class="sec"><h2>Around these pages</h2><ul class="tiles" style="margin-top:1rem">${pileOf(p.b).b.map(tile).join('')}</ul><p style="margin-top:1rem"><a href="#/piles">See every pile</a></p></section>`;
+  acc.chase();
 }
 const pileOf=b=>IX.piles.flatMap(j=>j.h).find(h=>h.b.includes(b));
 const range=a=>`pages ${2*a[0]-1}–${2*a.at(-1)}`;
@@ -73,8 +76,12 @@ async function pile(kind,n){
   main.innerHTML=`<p class="meta">${h?`Hizb pile ${n}, <a href="#/j/${j.n}">inside juz ${j.n}</a>`:`Juz pile ${n}`} · ${range(bs)}</p><h1>${esc(o.t)}</h1><p class="lead" style="margin-top:.8rem">${esc(o.s)}</p>${startNote?`<p class="note" style="margin-top:.5rem">${startNote}</p>`:''}
   <div class="row" style="margin-top:1.3rem"><button class="pri" data-deck="${bs.join()}">Start flashcards</button><a class="btn" href="#/q/${kind}/${n}">Take the quiz</a></div>
   ${kind=='j'?`<div class="row" style="margin-top:1rem">${j.h.map(x=>`<a class="btn" href="#/h/${x.n}">${range(x.b).replace('pages','Pages')}</a>`).join('')}</div>`:''}
-  <section class="sec"><h2>The thread of the pile</h2>${ds.map(d=>`<section style="margin-top:1.8rem"><h3><a href="#/b/${d.b}">Pages ${pp(d.b)}</a>: ${esc(d.t)}</h3><ul class="story" style="margin-top:.6rem">${d.story.map(s=>`<li><span class="note">${s[0]}</span><p>${esc(s[1])}</p></li>`).join('')}</ul></section>`).join('')}</section>`;
+  <section class="sec"><h2>The thread of the pile</h2>${ds.map(d=>`<section style="margin-top:1.8rem"><h3><a href="#/b/${d.b}">Pages ${pp(d.b)}</a>: ${esc(d.t)}</h3>${tale(d,r=>`<span class="note">${r}</span>`)}</section>`).join('')}</section>`;
 }
+/* The story as one continuous reading; each paragraph ends with the ayahs it tells. */
+const telling=d=>d.prose||d.story.map(s=>s[1]);
+const tale=(d,ref)=>`<div class="tale">${telling(d).map((t,i)=>`<p>${esc(t)} ${ref(d.story[i][0])}</p>`).join('')}</div>`;
+const opening=d=>{let o='';for(const s of telling(d)[0].split(/(?<=[.?!]) /)){if(o&&o.length+s.length>170)break;o+=(o&&' ')+s}return o};
 /* Words, tafsir sections and reasons for revelation, each folded until opened. */
 function deeper(d,wd){
   const ws=wordList(d,wd),fold=(t,n,h)=>n?`<details class="fold"><summary><h3>${t}</h3><span class="note">${n}</span></summary>${h}</details>`:'';
@@ -102,8 +109,8 @@ async function study(b){
   <div class="bar"><div class="seg" role="group" aria-label="Page view">${[['read','Read'],['first','First word'],['cover','Covered']].map(m=>`<button data-mode="${m[0]}" aria-pressed="${mode==m[0]}">${m[1]}</button>`).join('')}</div>
   <div class="row"><button class="pri" data-deck="${b}">${n} flashcards</button><a class="btn" href="#/q/b/${b}">Quiz</a></div></div>
   <div class="spread" id="sp"></div><p class="note" id="hint" style="margin-top:.6rem"></p>
-  <section class="sec"><h2>The story of these pages</h2><ul class="story">${d.story.map(s=>`<li><button data-find="${s[0]}" title="Show on the page">${s[0]}</button><p>${esc(s[1])}</p></li>`).join('')}</ul>
-  <p class="note" style="margin-top:.6rem">Short retelling written for this app from the ayahs, with Ibn Kathir's sections as the guide. Tap any ayah on the page to read his tafsir in full.</p></section>
+  <section class="sec"><h2>The story of these pages</h2>${tale(d,r=>`<button data-find="${r}" title="Show on the page">${r}</button>`)}
+  <p class="note" style="margin-top:.6rem">A retelling written for this app from the ayahs and Ibn Kathir's tafsir. It is not a translation. Tap a number to see those ayahs on the page, or tap any ayah to read his tafsir in full.</p></section>
   ${deeper(d,wd)}
   <div class="pn">${pv?`<a class="btn" href="#/b/${pv.b}">Pages ${pp(pv.b)}</a>`:'<span></span>'}${nx?`<a class="btn" href="#/b/${nx.b}">Pages ${pp(nx.b)}</a>`:''}</div></div>`;
   paint(d);
@@ -142,7 +149,7 @@ async function openDeck(bs){
   const [ds,wd]=await Promise.all([Promise.all(bs.map(load)),loadWords(bs)]),all=ds.flatMap(d=>deck(d,wd).map(c=>({...c,d}))),t=today();
   // due first, then unseen, then the rest
   const rank=c=>{const s=st.cards[c.id];return s?(s[1]<=t?0:2):1};
-  D={all,rank,kind:'all',i:0,open:false,done:0,bs};pick('all');dk.showModal();
+  D={all,rank,kind:'all',i:0,open:false,done:0,bs};pick('all');dk.showModal();practising();
 }
 function pick(k){D.kind=k;const l=D.all.filter(c=>k=='all'||c.kind==k);D.list=l.map((c,i)=>[D.rank(c),D.bs.length>1?Math.random():i,c]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]);D.i=0;D.open=false;draw()}
 function draw(){
@@ -223,7 +230,7 @@ function qdraw(){
 }
 /* Writes what was heard into the box and compares it at once. */
 function heard(t){
-  if(!Q||Q.res)return;Q.said=t;const q=Q.qs[Q.i],bx=$('#said');if(!bx)return;if(bx.value!=t){bx.value=t;bx.scrollTop=bx.scrollHeight}
+  if(!Q||Q.res)return;Q.said=t;P.touch();const q=Q.qs[Q.i],bx=$('#said');if(!bx)return;if(bx.value!=t){bx.value=t;bx.scrollTop=bx.scrollHeight}
   const r=check(q,t);$('#live').innerHTML=live(q,r);
   clearTimeout(Q.auto);
   // A full recitation is accepted by itself once the last word is heard.
@@ -231,11 +238,11 @@ function heard(t){
 }
 function settle(r,pick=null){
   const q=Q.qs[Q.i];clearTimeout(Q.auto);hush();Q.res=r;Q.pick=pick;
-  if(r.right)Q.ok++;else Q.miss.push(q);
+  if(r.right){Q.ok++;P.count('r')}else Q.miss.push(q);
   st.days[today()]=(st.days[today()]||0)+1;save();
   const ask=ai&&!r.right&&r.m=='en'&&Q.said.trim();Q.wait=!!ask;qdraw();if(ask)askAI(q,r);
 }
-const overturn=q=>{if(Q.res.right)return;Q.res.right=true;Q.ok++;const i=Q.miss.lastIndexOf(q);if(i>=0)Q.miss.splice(i,1)};
+const overturn=q=>{if(Q.res.right)return;Q.res.right=true;Q.ok++;P.count('r');const i=Q.miss.lastIndexOf(q);if(i>=0)Q.miss.splice(i,1)};
 async function askAI(q,r){
   let j=null;try{const x=await fetch('/api/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:q.q,ayah:(q.ar||q.en||'').replace(/<[^>]+>/g,'').slice(0,1500),expected:q.say.t.slice(0,1500),said:Q.said.slice(0,1200)})});if(x.ok)j=await x.json()}catch{}
   if(!Q||Q.res!==r)return;Q.wait=false;
@@ -256,7 +263,9 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <p>The thirty equal parts came later. Ibn Taymiyyah writes that division by letter count began in Iraq in the time of al-Hajjaj, and he preferred stopping at whole surahs, because equal parts can cut a passage in the middle. So use the juz piles for steady daily work, and read whole surahs when you recite in prayer.</p>
 <h2>Look-alike ayahs</h2><p>Scholars have written guides to similarly worded ayahs since early times, among them al-Kisa'i's <i>Mutashabih al-Qur'an</i> and al-Kirmani's <i>al-Burhan</i>. This app compares every ayah with the whole Qur'an by wording and shows the closest matches. A computer made that list, so your teacher's list comes first.</p>
 <h2>How pages match the juz</h2><p>Ten- and twenty-page piles start at pages 1, 21, 41 and so on, so that each is a clean count of pages. In your mushaf most juz begin one page later: juz 2 on page 22, juz 3 on page 42. Juz 7 begins on page 121 and juz 11 on page 201. The last pile runs to page 604.</p>
-<h2>When cards return</h2><p>A missed card comes back a few cards later and stays due today. A solid one returns after 1, 3, 7, 14 and then 30 days. Progress is saved in this browser only, so another phone or computer starts fresh.</p>
+<h2>When cards return</h2><p>A missed card comes back a few cards later and stays due today. A solid one returns after 1, 3, 7, 14 and then 30 days. Without an account, progress stays in this browser. With one, it follows you to your other devices.</p>
+<h2>Daily goal, streak and points</h2><p>Practice time runs while a page, a card or a quiz is open and you are using it. It stops when you put the phone down. Lowering your goal starts the next day. A streak counts the days you met your goal, and every seven days earn a rest day, up to two, which covers a day you miss. Points stop growing after about half an hour, because a little every day holds the Quran better than one long evening.</p>
+<h2>What an account stores</h2><p>Your email address, the name and country you choose, your groups, practice time, points and card progress. Other people see only your name, country, points and streak. Your email is used to sign you in, and for messages only if you agreed to them. You can delete the account and all of it under <a href="#/you">You</a>. Voice recordings are never stored.</p>
 <h2>Answering by voice</h2><p>In the quiz, pick “Speak or type”. Recite or answer aloud and your words appear in the box while the app compares them with the answer. Recitation is matched word by word. An English meaning is matched on its key words, so if you said it well in other words, press “I had it right”.</p>
 <p>The browser does the listening. Chrome, Edge, Safari and Samsung Internet usually support it, and most of them send the sound to their own speech service. This app does not record or store it. If your browser cannot listen, use the microphone on your phone's keyboard, or type.</p>
 <p>Speech to text can tell which words you said. It cannot hear whether your makhraj, madd or ghunnah was right, and it may miss a wrong vowel. Your teacher's ear is still the test.</p>
@@ -271,15 +280,17 @@ function method(){main.innerHTML=`<article class="prose"><h1>Why two pages at a 
 <li>Grammar: the <a href="http://corpus.quran.com">Quranic Arabic Corpus</a> by Kais Dukes (version 0.4), in the <a href="https://github.com/mustafa0x/quran-morphology">corrected Arabic edition</a>.</li>
 <li>Tajwid: <a href="https://github.com/quran-ws/quran-tajweed">quran-tajweed</a> rules (CC BY 4.0), adapted: stored by word, and يا أيها counted as munfasil only.</li>
 <li>Reading: <a href="https://islamansiklopedisi.org.tr/mushaf">Mushaf, TDV İslâm Ansiklopedisi</a>; <a href="https://islamqa.info/en/answers/109885/the-division-of-the-quran-into-parts-and-portions">The division of the Qur'an into parts</a>, which cites Abu Dawud 1393 and Majmu' al-Fatawa 13/409–416; <a href="https://dergipark.org.tr/en/pub/amailad/article/1840176">a study of verbal similarities in memorizing</a>.</li></ul>
-<p>The theme stories are short retellings written for this app. They are a memory aid, not a tafsir. Please have a teacher check them before you share the app widely.</p></article>`}
+<p>The page stories are retellings written for this app from the ayahs and Ibn Kathir's tafsir. They are a memory aid, not a tafsir. Please have a teacher check them before you share the app widely.</p></article>`}
 
 /* ---------- routing and events ---------- */
 let cur;
+/* Practice time runs on the pages, cards and quizzes. Reading a page needs no touch for up to 3 minutes. */
+const practising=()=>{const a=location.hash.split('/')[1];P.screen(dk.open?60:a=='b'?180:a=='q'?60:a=='j'||a=='h'?120:0)};
 async function route(){
-  const [,a,b,c]=location.hash.split('/');cur=null;
-  document.querySelectorAll('.top nav a').forEach(x=>{const h=x.getAttribute('href');x.toggleAttribute('aria-current',h==(a=='method'?'#/method':a?'#/piles':'#/'))});
+  const [,a,b,c]=location.hash.split('/');cur=null;practising();
+  document.querySelectorAll('.top nav a').forEach(x=>{const h=x.getAttribute('href');x.toggleAttribute('aria-current',h==(['method','you','ranks'].includes(a)?'#/'+a:a=='join'?'#/ranks':['link','password'].includes(a)?'#/you':a?'#/piles':'#/'))});
   try{
-    if(!a)await home();else if(a=='piles')piles();else if(a=='method')method();else if(a=='q')await startQuiz(b,c);
+    if(!a)await home();else if(a=='piles')piles();else if(a=='method')method();else if(a=='you')acc.you();else if(a=='ranks')await acc.ranks();else if(a=='join')await acc.join(b||'');else if(a=='link')acc.link(b||'');else if(a=='password')acc.password();else if(a=='q')await startQuiz(b,c);
     else if(a=='b'&&B(+b)){cur=await load(+b);await study(+b)}else if(a=='j'||a=='h')await pile(a,+b);else piles();
   }catch(e){console.error(e);main.innerHTML='<div class="stack"><h1>This page did not load</h1><p>Check your connection, then try again.</p><div><button data-retry>Try again</button></div></div>'}
 }
@@ -313,7 +324,7 @@ document.addEventListener('click',e=>{
 });
 const alertLine=m=>main.insertAdjacentHTML('afterbegin',`<p role="alert">${esc(m)}</p>`);
 dk.addEventListener('keydown',e=>{if(!D||!D.list[D.i])return;if(D.open&&/^[123]$/.test(e.key)){e.preventDefault();answer(e.key-1)}});
-dk.addEventListener('close',()=>{if(D?.done&&!Q)route();D=null});
+dk.addEventListener('close',()=>{practising();P.flush();if(D?.done&&!Q)route();D=null});
 for(const x of [dk,ay])x.addEventListener('click',e=>{if(e.target==x)x.close()});
 function ics(){
   const t=$('#rt').value||'06:00';st.time=t;save();const s=today().replace(/-/g,'')+'T'+t.replace(':','')+'00',url=location.href.split('#')[0];
@@ -324,5 +335,5 @@ document.addEventListener('input',e=>{if(e.target.id=='said')heard(e.target.valu
 document.addEventListener('change',e=>{if(e.target.id=='surah'&&e.target.value)location.hash=`#/b/${e.target.value}`});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic)mic.stop()});
 addEventListener('hashchange',()=>{hush();Q=null;[dk,ay].forEach(x=>x.open&&x.close());route().then(()=>{scrollTo(0,0);main.focus({preventScroll:true})})});
-get('data/index.json').then(x=>{IX=x;return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});
+get('data/index.json').then(async x=>{IX=x;acc.init({esc,st,save,IX,pp,route});acc.chip();await acc.callback();return route()}).catch(()=>{main.innerHTML='<h1>The app did not load</h1><p>Check your connection and refresh.</p>'});
 if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

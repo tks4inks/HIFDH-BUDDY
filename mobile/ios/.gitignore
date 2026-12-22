@@ -1,0 +1,10 @@
+SafhaRecall.xcodeproj/
+build/
+DerivedData/
+*.mobileprovision
+*.p12
+xcuserdata/
+App/Info.plist
+Monitor/Info.plist
+Shield/Info.plist
+*.entitlements

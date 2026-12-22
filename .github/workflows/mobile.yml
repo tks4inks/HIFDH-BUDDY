@@ -1,0 +1,78 @@
+name: Phone apps
+on:
+  push:
+    paths: [mobile/**, site/native.js, site/index.html, .github/workflows/mobile.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: mobile/android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: ./gradlew --console=plain testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: android-test-app, path: mobile/android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Test the lock on an emulator
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | sdkmanager --install emulator "system-images;android-35;google_apis;x86_64" > /dev/null
+          echo no | avdmanager create avd -n phone -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.txt 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 15
+          for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0; done
+          ./test-lock.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-lock-screens, path: mobile/android/shots }
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults: { run: { working-directory: mobile/ios } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen
+      - name: Build and test on the simulator
+        run: |
+          set -o pipefail
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcodebuild test -project SafhaRecall.xcodeproj -scheme SafhaRecall -destination "id=$ID" -derivedDataPath build 2>&1 | tee /tmp/build.txt | grep -E 'error:|warning:|Test Case|TEST|BUILD' || { tail -60 /tmp/build.txt; exit 1; }
+      - name: Open the app and take a picture
+        run: |
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" build/Build/Products/Debug-iphonesimulator/SafhaRecall.app
+          xcrun simctl launch "$ID" com.safharecall.app
+          sleep 20
+          xcrun simctl io "$ID" screenshot ios.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-screen, path: mobile/ios/ios.png }
+  # Started by hand, or by [test app] in a commit message: puts the test app and the pictures in a draft release that only the repository's owner sees.
+  draft:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[test app]')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          mv out/app-debug.apk out/safha-recall-test.apk
+          gh release create "phone-test-${{ github.run_number }}" --draft --prerelease --target "${{ github.sha }}" \
+            --title "Android test app ${{ github.run_number }}" --notes "For testing only. Not signed for release." $(find out -type f \( -name '*.apk' -o -name '*.png' \))
